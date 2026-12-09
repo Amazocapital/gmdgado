@@ -21,7 +21,7 @@ e acesse `http://localhost:8000`.
 | Lotes | Cadastro, ficha do lote, pesagens, previsão de abate, venda com resultado realizado |
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
-| Compras | Compra ou produção própria de insumos, gado e outras despesas; estoque e custo médio |
+| Estoque | Estoque geral de alimentos, medicamentos e outros itens; entradas, saídas diretas, custo médio, valor parado; compra de gado e outras despesas |
 | Simular | Simulador de compra: preços de boi magro, milho, proteinado, sal e remédio, GMD e venda; mostra a sobra por cabeça e no lote |
 | Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros, backup dos dados |
 
@@ -34,14 +34,15 @@ Não há servidor: cada aparelho tem os seus próprios lançamentos.
 |---|---|
 | `cfg` | `precoVenda` (R$/@), `rend` (% carcaça no abate), `diaria` (R$/cab/dia), `alvoMS` (% do PV), `pesoAlvo` (kg), `diasAlvo` (dias de cocho) |
 | `baias` | `id`, `nome`, `cap` |
-| `insumos` | `id`, `nome`, `ms` (%) |
+| `insumos` | `id`, `nome`, `ms` (%), `cat` (Alimento, Medicamento, Outro), `un` (kg, dose, frasco, litro, unidade) |
 | `dietas` | `id`, `nome`, `comp` [{`i` insumo, `p` % da matéria natural}] |
 | `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`} |
 | `pesagens` | `id`, `lote`, `data`, `peso` |
 | `tratos` | `id`, `lote`, `data`, `kg`, `dieta` |
 | `leituras` | `lote`, `data`, `nota` (0 a 4) |
-| `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo` |
-| `compras` | `id`, `i` (insumo), `data`, `t` (toneladas), `valor`, `forn`, `origem` (Compra ou Produção própria) |
+| `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo`, `i` e `q` (item e quantidade baixados do estoque, opcionais) |
+| `compras` | `id`, `i` (item), `data`, `q` (quantidade na unidade do item; kg para alimentos), `valor`, `forn`, `origem` (Compra ou Produção própria) |
+| `saidas` | `id`, `i` (item), `q`, `data`, `lote` (id do lote, `geral` ou `perda`) |
 | `despesas` | `id`, `data`, `desc`, `valor` |
 | `sim` | Últimos valores digitados no simulador (veja `simPadrao()`) |
 
@@ -58,7 +59,9 @@ O backup (tela Custos) copia o objeto `S` como texto e permite restaurar em outr
 - Lote vendido: peso, rendimento, preço e cabeças vêm de `lote.venda`, e o resultado passa a ser o realizado.
 - Previsão de abate: dias para chegar a `cfg.pesoAlvo` no GMD atual.
 - Custo da dieta: composição x custo médio das compras de cada insumo.
-- Estoque: compras menos o consumo dos tratos, conforme a composição da dieta.
+- Estoque: entradas menos trato (pela composição da dieta), saídas diretas e uso em sanidade. Só o que sai vira custo; o saldo fica com valor pelo custo médio.
+- Saída direta para um lote entra no custo dele; saída `geral` ou `perda` é rateada por cabeça-dia junto com as despesas.
+- Conferência: valor usado dos insumos + despesas + sanidade manual = soma de alimentação, fornecido direto, rateio e sanidade dos lotes.
 - Dias de estoque: estoque / consumo médio dos últimos 7 dias.
 - Custo do lote: alimentação + sanidade + custo fixo diário (`cfg.diaria`, para o que não é lançado) + despesas gerais rateadas por cabeça-dia.
 
