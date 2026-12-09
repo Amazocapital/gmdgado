@@ -18,11 +18,11 @@ e acesse `http://localhost:8000`.
 | Tela | Função |
 |---|---|
 | Resumo | Cabeças, GMD médio, custo da @ produzida, alertas, ocupação das baias |
-| Lotes | Cadastro, ficha do lote, pesagens, encerramento |
+| Lotes | Cadastro, ficha do lote, pesagens, previsão de abate, venda com resultado realizado |
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
-| Compras | Compra de insumos, gado e outras despesas; estoque e custo médio |
-| Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros |
+| Compras | Compra ou produção própria de insumos, gado e outras despesas; estoque e custo médio |
+| Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros, backup dos dados |
 
 ## Dados
 
@@ -31,34 +31,40 @@ Não há servidor: cada aparelho tem os seus próprios lançamentos.
 
 | Coleção | Campos |
 |---|---|
-| `cfg` | `precoVenda` (R$/@), `rend` (% carcaça), `diaria` (R$/cab/dia), `alvoMS` (% do PV) |
+| `cfg` | `precoVenda` (R$/@), `rend` (% carcaça no abate), `diaria` (R$/cab/dia), `alvoMS` (% do PV), `pesoAlvo` (kg), `diasAlvo` (dias de cocho) |
 | `baias` | `id`, `nome`, `cap` |
 | `insumos` | `id`, `nome`, `ms` (%) |
 | `dietas` | `id`, `nome`, `comp` [{`i` insumo, `p` % da matéria natural}] |
-| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida` |
+| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`} |
 | `pesagens` | `id`, `lote`, `data`, `peso` |
 | `tratos` | `id`, `lote`, `data`, `kg`, `dieta` |
 | `leituras` | `lote`, `data`, `nota` (0 a 4) |
 | `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo` |
-| `compras` | `id`, `i` (insumo), `data`, `t` (toneladas), `valor`, `forn` |
+| `compras` | `id`, `i` (insumo), `data`, `t` (toneladas), `valor`, `forn`, `origem` (Compra ou Produção própria) |
 | `despesas` | `id`, `data`, `desc`, `valor` |
 
 Datas em `AAAA-MM-DD`. Os dados iniciais vêm de `exemplo()` e são fictícios.
+Dados salvos por versões anteriores passam por `migrar()` ao carregar e ao restaurar um backup.
+
+Lançamentos de pesagem, trato, sanidade, insumo e despesa podem ser excluídos pela interface (`ACT.excluir`).
+O backup (tela Custos) copia o objeto `S` como texto e permite restaurar em outro aparelho.
 
 ## Regras de cálculo
 
 - GMD: (última pesagem - peso de entrada) / dias. Sem pesagem, o peso atual usa 1,4 kg/dia.
-- Arrobas de entrada a 50% de rendimento; arrobas atuais pelo rendimento de `cfg.rend`.
+- Arrobas de entrada a 50% de rendimento. O rendimento sobe em linha reta até `cfg.rend` ao longo de `cfg.diasAlvo` dias de cocho.
+- Lote vendido: peso, rendimento, preço e cabeças vêm de `lote.venda`, e o resultado passa a ser o realizado.
+- Previsão de abate: dias para chegar a `cfg.pesoAlvo` no GMD atual.
 - Custo da dieta: composição x custo médio das compras de cada insumo.
 - Estoque: compras menos o consumo dos tratos, conforme a composição da dieta.
 - Dias de estoque: estoque / consumo médio dos últimos 7 dias.
-- Custo do lote: alimentação + sanidade + diária operacional + despesas gerais rateadas por cabeça-dia.
+- Custo do lote: alimentação + sanidade + custo fixo diário (`cfg.diaria`, para o que não é lançado) + despesas gerais rateadas por cabeça-dia.
 
 Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`.
 
 ## Pendências
 
-- Decidir entre diária operacional fixa e lançamento de todas as despesas (hoje somam).
-- Entrada de produção própria de silagem, separada de compra.
 - Sistema real: banco de dados, login, uso sem internet com sincronização, consulta para sócios.
-- Rendimento de entrada x saída distorce o custo da @ em lotes recém-chegados.
+- Editar um lançamento (hoje só dá para excluir e lançar de novo).
+- Venda parcial do lote e troca de baia.
+- Histórico de trato por dia e relatório de fechamento do lote.

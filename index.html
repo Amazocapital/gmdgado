@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Confinamento</title>
-<meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, compras de milho, proteinado e outros insumos com estoque e custo médio, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
+<meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, compras de milho, proteinado e outros insumos com estoque e custo médio, registra a venda do lote, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
 /* Plano: app de curral, uma coluna de celular, números grandes em fonte condensada, barra inferior fixa. */
@@ -14,7 +14,7 @@
 :root[data-theme="dark"]{--bg:#111813;--card:#1a231d;--ink:#e8ede8;--mute:#9aa79e;--line:#2c3830;--acc:#e0a13a;--acc-ink:#1a1305;--ok:#5fbd84;--warn:#e0b548;--bad:#e8776a;--soft:#232e27;color-scheme:dark}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);display:flex;flex-direction:column}
-button,input,select{font:inherit;color:inherit}
+button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
@@ -61,7 +61,8 @@ h3{font:600 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;col
 .btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
 .btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
 .link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:6px 0}
-input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+textarea{font-size:13px;resize:vertical}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
 label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
 .chips{display:flex;gap:6px}
 .chips button{flex:1;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;font:600 17px var(--disp);cursor:pointer}
@@ -116,11 +117,11 @@ const uid=()=>Math.random().toString(36).slice(2,9);
 // ---------- dados ----------
 const KEY='confinamento-v1';
 function exemplo(){
-  const S={cfg:{precoVenda:330,rend:54,diaria:1.8,alvoMS:2.3},
+  const S={cfg:{precoVenda:330,rend:54,diaria:1.8,alvoMS:2.3,diasAlvo:100,pesoAlvo:540},
     baias:[{id:'b1',nome:'Baia 1',cap:120},{id:'b2',nome:'Baia 2',cap:120},{id:'b3',nome:'Baia 3',cap:100},{id:'b4',nome:'Baia 4',cap:100}],
     insumos:[{id:'si',nome:'Silagem de milho',ms:33},{id:'mi',nome:'Milho moído',ms:88},{id:'nu',nome:'Proteinado / núcleo',ms:90}],
     dietas:[{id:'ad',nome:'Adaptação',comp:[{i:'si',p:60},{i:'mi',p:30},{i:'nu',p:10}]},{id:'cr',nome:'Crescimento',comp:[{i:'si',p:45},{i:'mi',p:43},{i:'nu',p:12}]},{id:'te',nome:'Terminação',comp:[{i:'si',p:30},{i:'mi',p:58},{i:'nu',p:12}]}],
-    compras:[{id:uid(),i:'si',data:addD(HOJE,-85),t:400,valor:128000,forn:'Produção própria (custo)'},
+    compras:[{id:uid(),i:'si',data:addD(HOJE,-85),t:400,valor:128000,forn:'Lavoura da fazenda',origem:'Produção própria'},
       {id:uid(),i:'mi',data:addD(HOJE,-80),t:37,valor:37740,forn:'Carreta, Cerealista A'},{id:uid(),i:'mi',data:addD(HOJE,-50),t:37,valor:38850,forn:'Carreta, Cerealista A'},{id:uid(),i:'mi',data:addD(HOJE,-22),t:37,valor:39960,forn:'Carreta, Cerealista B'},
       {id:uid(),i:'nu',data:addD(HOJE,-80),t:14,valor:40600,forn:'Nutrição C'},{id:uid(),i:'nu',data:addD(HOJE,-35),t:14,valor:41300,forn:'Nutrição C'}],
     despesas:[{id:uid(),data:addD(HOJE,-30),desc:'Diesel e manutenção do vagão',valor:3900}],
@@ -149,8 +150,13 @@ function exemplo(){
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.lotes)S=exemplo();
-if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
-  S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
+// converte dados salvos por versões anteriores
+function migrar(S){
+  if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
+    S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
+  ['baias','pesagens','tratos','leituras','sanidade','compras','despesas'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  S.cfg.diasAlvo??=100;S.cfg.pesoAlvo??=540;return S}
+S=migrar(S);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let ui={lote:null};
 
@@ -170,14 +176,14 @@ function estoque(){const de=addD(HOJE,-7);return S.insumos.map(i=>{
 const cabDias=l=>l.cab*Math.max(1,diff(l.entrada,l.status==='ativo'?HOJE:(l.saida||HOJE)));
 const ativos=()=>S.lotes.filter(l=>l.status==='ativo');
 function stats(l){
-  const fim=l.status==='ativo'?HOJE:(l.saida||HOJE);
+  const fim=l.status==='ativo'?HOJE:(l.saida||HOJE),v=l.venda;
   const mortes=S.sanidade.filter(e=>e.lote===l.id&&e.tipo==='Morte').reduce((a,e)=>a+e.cab,0);
   const cab=l.cab-mortes, dias=Math.max(1,diff(l.entrada,fim));
   const pes=S.pesagens.filter(p=>p.lote===l.id).sort((a,b)=>a.data<b.data?-1:1);
   const ult=pes.length?pes[pes.length-1]:{data:l.entrada,peso:l.pesoEnt};
   const dPes=diff(l.entrada,ult.data);
-  const gmd=pes.length&&dPes>0?(ult.peso-l.pesoEnt)/dPes:null;
-  const pesoAtual=ult.peso+(gmd??1.4)*Math.max(0,diff(ult.data,fim));
+  const gmd=v?(v.peso-l.pesoEnt)/dias:(pes.length&&dPes>0?(ult.peso-l.pesoEnt)/dPes:null);
+  const gmdUso=gmd??1.4,pesoAtual=v?v.peso:ult.peso+gmdUso*Math.max(0,diff(ult.data,fim));
   const tr=S.tratos.filter(t=>t.lote===l.id);
   let alim=0,msTot=0;const dset=new Set();
   tr.forEach(t=>{const d=dieta(t.dieta);alim+=t.kg*d.custo;msTot+=t.kg*d.ms/100;dset.add(t.data)});
@@ -185,14 +191,16 @@ function stats(l){
   const san=S.sanidade.filter(e=>e.lote===l.id).reduce((a,e)=>a+e.custo,0);
   const oper=S.cfg.diaria*cab*dias;
   const ger=S.despesas.reduce((a,d)=>a+d.valor,0)*cabDias(l)/S.lotes.reduce((a,x)=>a+cabDias(x),0);
-  const arrEnt=l.pesoEnt*.5/15, arrAtual=pesoAtual*S.cfg.rend/100/15;
+  const rendAtual=v?v.rend:50+(S.cfg.rend-50)*Math.min(1,dias/S.cfg.diasAlvo);
+  const arrEnt=l.pesoEnt*.5/15, arrAtual=pesoAtual*rendAtual/100/15;
+  const diasAbate=Math.max(0,Math.ceil((S.cfg.pesoAlvo-pesoAtual)/Math.max(.1,gmdUso)));
   const arrProd=(arrAtual-arrEnt)*cab, custo=alim+san+oper+ger;
-  const compra=arrEnt*l.precoCompra*l.cab, receita=arrAtual*S.cfg.precoVenda*cab;
+  const compra=arrEnt*l.precoCompra*l.cab, receita=v?arrAtual*v.preco*v.cab:arrAtual*S.cfg.precoVenda*cab;
   const d=dieta(l.dieta);
   const previsto=cab*pesoAtual*S.cfg.alvoMS/100/(d.ms/100);
   const hojeKg=tr.filter(t=>t.data===HOJE).reduce((a,t)=>a+t.kg,0);
   return {cab,mortes,dias,pes,ult,gmd,pesoAtual,alim,san,oper,ger,custo,cms,pv,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
-    compra,receita,margem:receita-compra-custo,previsto,hojeKg,semPesar:diff(ult.data,fim),estimado:diff(ult.data,fim)>0};
+    compra,receita,margem:receita-compra-custo,previsto,hojeKg,semPesar:diff(ult.data,fim),estimado:!v&&diff(ult.data,fim)>0,vendido:!!v,rendAtual,diasAbate,dataAbate:addD(HOJE,diasAbate)};
 }
 function alertas(){
   const out=[];
@@ -212,7 +220,8 @@ function alertas(){
 const pillGmd=g=>g==null?'<span class="pill">sem pesagem</span>':`<span class="pill ${g>=1.5?'ok':g>=1.2?'warn':'bad'}">GMD ${n(g,2)} kg</span>`;
 function loteCard(l){const s=stats(l),b=baia(l.baia);
   return `<div class="card"><div class="row"><div><div class="name">${esc(l.nome)}</div><div class="sub">${esc(b.nome)} · ${s.cab} cab · ${s.dias} dias de cocho</div></div>${pillGmd(s.gmd)}</div>
-  <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+  <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+  ${l.status==='ativo'?`<div class="sub">${s.diasAbate>0?`Abate previsto para ${dm(s.dataAbate)}, em ${s.diasAbate} dias, ao chegar a ${n(S.cfg.pesoAlvo)} kg.`:`Já atingiu o peso de abate de ${n(S.cfg.pesoAlvo)} kg.`}</div>`:''}
   <button class="link" data-act="abrir" data-id="${l.id}" style="align-self:flex-start">Abrir lote</button></div>`}
 
 const V={
@@ -242,34 +251,36 @@ lotes(){
   ${enc.length?'<h3>Encerrados</h3>'+enc.map(loteCard).join(''):''}`},
 
 lote(l){const s=stats(l),b=baia(l.baia);
-  const pts=[{d:l.entrada,p:l.pesoEnt},...s.pes.map(p=>({d:p.data,p:p.peso}))];if(s.estimado)pts.push({d:HOJE,p:s.pesoAtual,e:1});
+  const pts=[{d:l.entrada,p:l.pesoEnt,in:1},...s.pes.filter(p=>!l.venda||p.data<l.saida).map(p=>({d:p.data,p:p.peso,id:p.id}))];if(s.estimado)pts.push({d:HOJE,p:s.pesoAtual,e:1});if(l.venda)pts.push({d:l.saida,p:l.venda.peso,v:1});
   const x0=0,x1=Math.max(1,diff(l.entrada,pts[pts.length-1].d)),y0=Math.min(...pts.map(p=>p.p))-10,y1=Math.max(...pts.map(p=>p.p))+10;
   const X=d=>10+diff(l.entrada,d)/x1*280,Y=p=>80-(p-y0)/(y1-y0)*65;
   const path=pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.p).toFixed(1)).join(' ');
   return `<button class="link" data-act="voltar" style="align-self:flex-start">‹ Todos os lotes</button>
   <div class="row"><div><h2>${esc(l.nome)}</h2><div class="sub">${esc(b.nome)} · entrada ${dm(l.entrada)} · ${l.cab} cab a ${n(l.pesoEnt)} kg · ${rs(l.precoCompra)}/@</div></div>${pillGmd(s.gmd)}</div>
-  <div class="kv"><div><b>${s.cab}</b><span>cabeças${s.mortes?' ('+s.mortes+' morte'+(s.mortes>1?'s':'')+')':''}</span></div><div><b>${s.dias}</b><span>dias de cocho</span></div><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.estimado?'estimado':'atual'}</span></div>
+  <div class="kv"><div><b>${s.cab}</b><span>cabeças${s.mortes?' ('+s.mortes+' morte'+(s.mortes>1?'s':'')+')':''}</span></div><div><b>${s.dias}</b><span>dias de cocho</span></div><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div>
    <div><b>${n(s.cms,1)} kg</b><span>MS por cab/dia</span></div><div><b>${n(s.arrProd/s.cab,2)} @</b><span>produzidas por cab</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
   <div class="card"><div class="row"><h3 style="margin:0">Evolução do peso médio</h3><button class="btn sm" data-act="pesar" data-id="${l.id}">Nova pesagem</button></div>
    <svg class="spark" viewBox="0 0 300 90" role="img" aria-label="Peso médio do lote ao longo dos dias">
     <path d="${path} L${X(pts[pts.length-1].d)} 85 L10 85 Z" fill="var(--acc)" opacity=".12"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
     ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.p)}" r="3.5" fill="${p.e?'var(--card)':'var(--acc)'}" stroke="var(--acc)" stroke-width="1.5"/><text x="${X(p.d)}" y="${Y(p.p)-7}" font-size="9" text-anchor="${X(p.d)>250?'end':X(p.d)<40?'start':'middle'}" fill="var(--ink)">${n(p.p)}</text>`).join('')}</svg>
-   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.d===l.entrada?'Entrada':'Pesagem'} · ${dm(p.d)}</span><span class="num">${n(p.p)} kg</span></div>`).join('')}</div></div>
+   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.v?'Venda':p.in?'Entrada':'Pesagem'} · ${dm(p.d)}</span><span class="num">${n(p.p)} kg${p.id?` <button class="link" data-act="excluir" data-col="pesagens" data-id="${p.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>
   <div class="card"><h3 style="margin:0">Custos até agora</h3><div class="list">
    <div><span>Alimentação</span><span class="num">${rs(s.alim)}</span></div><div><span>Sanidade</span><span class="num">${rs(s.san)}</span></div>
-   <div><span>Operacional (${rs(S.cfg.diaria,2)}/cab/dia)</span><span class="num">${rs(s.oper)}</span></div>
+   <div><span>Custo fixo (${rs(S.cfg.diaria,2)}/cab/dia)</span><span class="num">${rs(s.oper)}</span></div>
    <div><span>Despesas gerais rateadas</span><span class="num">${rs(s.ger)}</span></div>
-   <div><b>Margem se vendesse hoje</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)} · ${rs(s.margem/s.cab)}/cab</b></div></div></div>
-  ${l.status==='ativo'?`<button class="btn" data-act="encerrar" data-id="${l.id}">Encerrar lote</button>`:'<span class="pill">Lote encerrado</span>'}`},
+   <div><b>${s.vendido?'Resultado realizado':'Margem se vendesse hoje'}</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)} · ${rs(s.margem/s.cab)}/cab</b></div></div></div>
+  ${l.status==='ativo'?`<button class="btn pri" data-act="encerrar" data-id="${l.id}">Registrar venda e encerrar</button>`:
+    `<div class="card"><h3 style="margin:0">Venda</h3><div class="list"><div><span>${dm(l.saida)} · ${l.venda?l.venda.cab+' cab a '+n(l.venda.peso)+' kg, '+n(l.venda.rend,1)+'% de rendimento':'encerrado sem venda registrada'}</span><span class="num">${l.venda?rs(l.venda.preco,2)+'/@':''}</span></div></div></div>`}`},
 
 trato(){
   const rec=['Cocho limpo: aumentar cerca de 5%','Ideal: manter a quantidade','Sobra leve: manter e observar','Sobra alta: reduzir cerca de 5%','Muita sobra: reduzir 10% e checar a dieta'];
   return `<div class="row"><h2>Trato de hoje</h2><span class="sub">${dm(HOJE)}</span></div>
   ${ativos().map(l=>{const s=stats(l),d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=Math.min(100,s.hojeKg/s.previsto*100);
-   const vezes=S.tratos.filter(t=>t.lote===l.id&&t.data===HOJE).length;
+   const hj=S.tratos.filter(t=>t.lote===l.id&&t.data===HOJE),vezes=hj.length;
    return `<div class="card"><div class="row"><div><div class="name">${esc(baia(l.baia).nome)} · ${esc(l.nome)}</div><div class="sub">${s.cab} cab · dieta ${esc(d.nome)} (${n(d.ms)}% MS)</div></div>
     <span class="pill ${pct>=95?'ok':pct>0?'warn':'bad'}">${pct>=95?'Completo':pct>0?'Parcial':'Pendente'}</span></div>
-    <div><div class="row"><span class="num"><b>${n(s.hojeKg)}</b> de ${n(s.previsto)} kg previstos</span><span class="sub">${vezes} trato${vezes===1?'':'s'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div><div class="row"><span class="num"><b>${n(s.hojeKg)}</b> de ${n(s.previsto)} kg previstos</span><span class="sub">${vezes} trato${vezes===1?'':'s'}</span></div><div class="bar"><i style="width:${pct}%"></i></div>
+     ${hj.length?`<div class="list" style="margin-top:6px">${hj.map((t,i)=>`<div><span>${i+1}º trato · ${esc(dieta(t.dieta).nome)}</span><span class="num">${n(t.kg)} kg <button class="link" data-act="excluir" data-col="tratos" data-id="${t.id}">excluir</button></span></div>`).join('')}</div>`:''}</div>
     <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Quantidade fornecida (kg)<input id="kg-${l.id}" type="number" inputmode="decimal" min="0" placeholder="${n(Math.max(0,s.previsto-s.hojeKg))}"></label>
      <button class="btn pri" data-act="lancar" data-id="${l.id}" style="align-self:flex-end">Lançar</button></div>
     <div><div class="sub" style="margin-bottom:4px">Leitura de cocho da manhã (0 = limpo, 4 = muita sobra)</div>
@@ -286,13 +297,13 @@ sanidade(){
   return `<div class="row"><h2>Sanidade</h2><button class="btn pri" data-act="novoEvento">Novo evento</button></div>
   <div class="kv"><div><b>${ev.length}</b><span>eventos</span></div><div><b>${rs(tot)}</b><span>gasto total</span></div><div><b>${n(m/ent*100,2)}%</b><span>mortalidade</span></div></div>
   <div class="card"><div class="list">${ev.map(e=>{const l=S.lotes.find(x=>x.id===e.lote)||{nome:'–'};
-   return `<div><span><span class="pill ${e.tipo==='Morte'?'bad':e.tipo==='Tratamento'?'warn':'ok'}">${esc(e.tipo)}</span> ${esc(e.produto)}<br><span class="sub">${dm(e.data)} · ${esc(l.nome)} · ${e.cab} cab</span></span><span class="num">${e.custo?rs(e.custo):''}</span></div>`}).join('')}</div></div>`},
+   return `<div><span><span class="pill ${e.tipo==='Morte'?'bad':e.tipo==='Tratamento'?'warn':'ok'}">${esc(e.tipo)}</span> ${esc(e.produto)}<br><span class="sub">${dm(e.data)} · ${esc(l.nome)} · ${e.cab} cab</span></span><span class="num">${e.custo?rs(e.custo):''} <button class="link" data-act="excluir" data-col="sanidade" data-id="${e.id}">excluir</button></span></div>`}).join('')}</div></div>`},
 
 compras(){
   const E=estoque(),ins=S.compras.reduce((a,c)=>a+c.valor,0),gado=S.lotes.reduce((a,l)=>a+stats(l).compra,0),desp=S.despesas.reduce((a,d)=>a+d.valor,0);
-  const hist=[...S.compras.map(c=>({d:c.data,t:'Insumo',k:'ok',txt:`${insumo(c.i).nome} · ${n(c.t,1)} t`,sub:`${c.forn||'Sem fornecedor'} · ${rs(c.valor/c.t)}/t`,v:c.valor})),
+  const hist=[...S.compras.map(c=>({d:c.data,col:'compras',id:c.id,t:c.origem==='Produção própria'?'Produção':'Insumo',k:'ok',txt:`${insumo(c.i).nome} · ${n(c.t,1)} t`,sub:`${c.forn||'Sem fornecedor'} · ${rs(c.valor/c.t)}/t`,v:c.valor})),
     ...S.lotes.map(l=>({d:l.entrada,t:'Gado',k:'warn',txt:`${l.nome} · ${l.cab} cab`,sub:`${n(l.pesoEnt)} kg a ${rs(l.precoCompra)}/@`,v:stats(l).compra})),
-    ...S.despesas.map(x=>({d:x.data,t:'Despesa',k:'',txt:x.desc,sub:'Rateada entre os lotes por cabeça-dia',v:x.valor}))].sort((a,b)=>a.d<b.d?1:-1);
+    ...S.despesas.map(x=>({d:x.data,col:'despesas',id:x.id,t:'Despesa',k:'',txt:x.desc,sub:'Rateada entre os lotes por cabeça-dia',v:x.valor}))].sort((a,b)=>a.d<b.d?1:-1);
   return `<h2>Compras e estoque</h2>
   <div class="row" style="justify-content:flex-start"><button class="btn pri" data-act="comprarInsumo">Comprar insumo</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button></div>
   <div class="kv"><div><b>${rs(gado)}</b><span>gado</span></div><div><b>${rs(ins)}</b><span>insumos</span></div><div><b>${rs(desp)}</b><span>outras despesas</span></div></div>
@@ -303,19 +314,21 @@ compras(){
    <div class="sub">A baixa do estoque é automática: cada trato lançado desconta os insumos conforme a composição da dieta. Dias de estoque pelo consumo dos últimos 7 dias.</div>
    <button class="btn sm" data-act="novoInsumo" style="align-self:flex-start">Novo insumo</button></div>
   <h3>Histórico de compras</h3>
-  <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}</span></div>`).join('')}</div></div>`},
+  <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}${h.col?` <button class="link" data-act="excluir" data-col="${h.col}" data-id="${h.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>`},
 
 custos(){
   const c=S.cfg;
   return `<h2>Custos e resultado</h2>
   <div class="card"><h3 style="margin:0">Parâmetros</h3><div class="tiles" style="grid-template-columns:repeat(2,1fr)">
    <label>Preço de venda (R$/@)<input id="cfg-precoVenda" data-chg="cfg" type="number" inputmode="decimal" value="${c.precoVenda}"></label>
-   <label>Rendimento de carcaça (%)<input id="cfg-rend" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.rend}"></label>
-   <label>Custo operacional (R$/cab/dia)<input id="cfg-diaria" data-chg="cfg" type="number" inputmode="decimal" step="0.05" value="${c.diaria}"></label>
-   <label>Consumo alvo de MS (% do PV)<input id="cfg-alvoMS" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.alvoMS}"></label></div>
-   <div class="sub">Arrobas de entrada calculadas a 50% de rendimento. Margem considera venda hoje ao preço informado.</div></div>
+   <label>Rendimento de carcaça no abate (%)<input id="cfg-rend" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.rend}"></label>
+   <label>Custo fixo não lançado (R$/cab/dia)<input id="cfg-diaria" data-chg="cfg" type="number" inputmode="decimal" step="0.05" value="${c.diaria}"></label>
+   <label>Consumo alvo de MS (% do PV)<input id="cfg-alvoMS" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.alvoMS}"></label>
+   <label>Peso de abate (kg)<input id="cfg-pesoAlvo" data-chg="cfg" type="number" inputmode="decimal" value="${c.pesoAlvo}"></label>
+   <label>Dias de cocho até o abate<input id="cfg-diasAlvo" data-chg="cfg" type="number" inputmode="decimal" value="${c.diasAlvo}"></label></div>
+   <div class="sub">O rendimento sobe de 50% na entrada até o rendimento de abate ao longo dos dias de cocho informados. O custo fixo cobre o que você não lança em Compras, como mão de obra e depreciação; se lançar tudo, deixe em 0,01. Lotes vendidos usam os dados reais da venda.</div></div>
   ${S.lotes.map(l=>{const s=stats(l),t=s.custo||1;
-   return `<div class="card"><div class="row"><div class="name">${esc(l.nome)}</div><span class="pill ${s.margem>=0?'ok':'bad'}">${rs(s.margem/s.cab)}/cab</span></div>
+   return `<div class="card"><div class="row"><div class="name">${esc(l.nome)}${s.vendido?' · vendido':''}</div><span class="pill ${s.margem>=0?'ok':'bad'}">${rs(s.margem/s.cab)}/cab</span></div>
    <div class="bar" style="height:12px"><i class="a" style="width:${s.alim/t*100}%"></i><i class="b" style="width:${s.san/t*100}%"></i><i class="c" style="width:${(s.oper+s.ger)/t*100}%"></i></div>
    <div class="legend"><span><i style="background:var(--acc)"></i>Alimentação ${n(s.alim/t*100)}%</span><span><i style="background:var(--ok)"></i>Sanidade ${n(s.san/t*100)}%</span><span><i style="background:var(--mute)"></i>Operacional e gerais ${n((s.oper+s.ger)/t*100)}%</span></div>
    <div class="list">
@@ -324,9 +337,12 @@ custos(){
     <div><span>Custo por cabeça/dia</span><span class="num">${rs(s.custo/s.cab/s.dias,2)}</span></div>
     <div><span>Arrobas produzidas</span><span class="num">${n(s.arrProd,0)} @</span></div>
     <div><span>Custo da @ produzida</span><span class="num">${rs(s.custoArr,2)}</span></div>
-    <div><span>Receita se vendesse hoje</span><span class="num">${rs(s.receita)}</span></div>
-    <div><b>Margem do lote</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)}</b></div></div></div>`}).join('')}
-  <button class="btn" data-act="reset">Restaurar dados de exemplo</button>`}
+    <div><span>Rendimento considerado</span><span class="num">${n(s.rendAtual,1)}%</span></div>
+    <div><span>${s.vendido?'Receita da venda':'Receita se vendesse hoje'}</span><span class="num">${rs(s.receita)}</span></div>
+    <div><b>${s.vendido?'Resultado realizado':'Margem do lote'}</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)}</b></div></div></div>`}).join('')}
+  <h3>Dados deste aparelho</h3>
+  <div class="card"><div class="sub">Os lançamentos ficam só neste navegador. Para levar para outro computador ou celular, copie o backup aqui e restaure lá.</div>
+   <div class="row" style="justify-content:flex-start"><button class="btn" data-act="backup">Copiar backup</button><button class="btn" data-act="restaurar">Restaurar de um backup</button><button class="btn" data-act="reset">Voltar aos dados de exemplo</button></div></div>`}
 };
 
 // ---------- navegação ----------
@@ -345,12 +361,12 @@ function sheet(t,d,fields,cb,okTxt){
   document.getElementById('sheet-ok').textContent=okTxt||'Salvar';document.getElementById('sheet-e').textContent='';
   document.getElementById('sheet-g').innerHTML=fields.map(f=>`<label style="${f.full?'grid-column:1/-1':''}">${f.label}${f.opts?
     `<select id="f-${f.id}">${f.opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`:
-    `<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?'':'inputmode="decimal" step="any" min="0"'} value="${f.val??''}">`}</label>`).join('');
+    f.type==='area'?`<textarea id="f-${f.id}" rows="7">${esc(f.val??'')}</textarea>`:`<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?'':'inputmode="decimal" step="any" min="0"'} value="${f.val??''}">`}</label>`).join('');
   onSave=()=>{const o={};for(const f of fields){const el=document.getElementById('f-'+f.id);let v=el.value.trim();
       if(!f.type&&!f.opts){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<0||(v===0&&!f.zero))return `Preencha "${f.label}" com um número válido.`}
       else if(!v&&!f.opt)return `Preencha "${f.label}".`;o[f.id]=v}
     return cb(o)};
-  sh.classList.add('on');const first=sh.querySelector('input,select');if(first)first.focus()}
+  sh.classList.add('on');const first=sh.querySelector('input,select,textarea');if(first)first.focus()}
 const fechar=()=>sh.classList.remove('on');
 document.getElementById('sheet-x').onclick=fechar;
 sh.addEventListener('click',e=>{if(e.target===sh)fechar()});
@@ -368,7 +384,17 @@ const ACT={
    o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
  pesar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Nova pesagem',l.nome,[{id:'data',label:'Data',type:'date',val:HOJE},{id:'peso',label:'Peso médio (kg)'}],
    o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';S.pesagens.push({id:uid(),lote:l.id,...o})})},
- encerrar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Encerrar '+l.nome+'?','O lote sai da lista de ativos e libera a baia. Os lançamentos continuam guardados.',[],()=>{l.status='encerrado';l.saida=HOJE},'Encerrar lote')},
+ encerrar(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda de '+l.nome,'Registra a saída, libera a baia e fecha o resultado do lote com os dados reais.',[
+   {id:'data',label:'Data da saída',type:'date',val:HOJE},{id:'cab',label:'Cabeças vendidas',val:s.cab},{id:'peso',label:'Peso médio final (kg)',val:Math.round(s.pesoAtual)},
+   {id:'rend',label:'Rendimento de carcaça (%)',val:S.cfg.rend},{id:'preco',label:'Preço de venda (R$/@)',val:S.cfg.precoVenda,full:1}],
+   o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';if(o.cab>s.cab)return `O lote tem ${s.cab} cabeças.`;if(o.rend>70)return 'Confira o rendimento de carcaça.';
+     l.venda={cab:Math.round(o.cab),peso:o.peso,rend:o.rend,preco:o.preco};l.status='encerrado';l.saida=o.data},'Registrar venda')},
+ excluir(d){const nomes={pesagens:'esta pesagem',tratos:'este trato',sanidade:'este evento',compras:'esta entrada de insumo',despesas:'esta despesa'};if(!nomes[d.col])return;
+   sheet('Excluir '+nomes[d.col]+'?','O lançamento é apagado e os cálculos são refeitos.',[],()=>{S[d.col]=S[d.col].filter(x=>x.id!==d.id)},'Excluir')},
+ backup(d,b){const txt=JSON.stringify(S),manual=()=>sheet('Backup dos dados','Não foi possível copiar sozinho. Selecione todo o texto e copie.',[{id:'j',label:'Dados',type:'area',val:txt,full:1}],()=>{},'Fechar');
+   try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Backup copiado'},manual)}catch(e){manual()}},
+ restaurar(){sheet('Restaurar de um backup','Cole o texto copiado em "Copiar backup". Substitui todos os dados deste aparelho.',[{id:'j',label:'Backup',type:'area',full:1}],
+   o=>{let N;try{N=JSON.parse(o.j)}catch(e){N=null}if(!N||!Array.isArray(N.lotes)||!Array.isArray(N.dietas)||!N.cfg)return 'O texto colado não é um backup válido.';S=migrar(N)},'Restaurar')},
  lancar(d){const el=document.getElementById('kg-'+d.id),v=parseFloat(el.value.replace(',','.'));
    if(!isFinite(v)||v<=0){el.focus();el.style.borderColor='var(--bad)';return}
    const l=S.lotes.find(x=>x.id===d.id);S.tratos.push({id:uid(),lote:l.id,data:HOJE,kg:v,dieta:l.dieta});save();render()},
@@ -377,8 +403,8 @@ const ACT={
    [{id:'nome',label:'Nome',type:'text',full:1},...S.insumos.map(i=>({id:'p_'+i.id,label:i.nome+' (%)',zero:1,val:0}))],
    o=>{const comp=S.insumos.map(i=>({i:i.id,p:o['p_'+i.id]})).filter(c=>c.p>0),tot=comp.reduce((a,c)=>a+c.p,0);
      if(Math.abs(tot-100)>.5)return `A soma está em ${n(tot,1)}%. Ajuste para 100%.`;S.dietas.push({id:uid(),nome:o.nome,comp})})},
- comprarInsumo(){sheet('Compra de insumo','Entra no estoque e atualiza o custo médio das dietas.',[{id:'i',label:'Insumo',opts:S.insumos.map(i=>[i.id,i.nome]),full:1},
-   {id:'t',label:'Quantidade (toneladas)'},{id:'valor',label:'Valor total com frete (R$)'},{id:'data',label:'Data',type:'date',val:HOJE},{id:'forn',label:'Fornecedor',type:'text',opt:1}],
+ comprarInsumo(){sheet('Entrada de insumo','Compra ou produção própria. Entra no estoque e atualiza o custo médio das dietas.',[{id:'i',label:'Insumo',opts:S.insumos.map(i=>[i.id,i.nome]),full:1},
+   {id:'origem',label:'Origem',opts:[['Compra','Compra'],['Produção própria','Produção própria']],full:1},{id:'t',label:'Quantidade (toneladas)'},{id:'valor',label:'Valor total com frete, ou custo de produção (R$)'},{id:'data',label:'Data',type:'date',val:HOJE},{id:'forn',label:'Fornecedor',type:'text',opt:1}],
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.compras.push({id:uid(),...o})})},
  novoInsumo(){sheet('Novo insumo','',[{id:'nome',label:'Nome',type:'text',full:1},{id:'ms',label:'Matéria seca (%)',full:1}],
    o=>{if(o.ms>100)return 'Matéria seca vai até 100%.';S.insumos.push({id:uid(),...o})})},
@@ -390,7 +416,7 @@ const ACT={
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.sanidade.push({id:uid(),...o,cab:Math.round(o.cab)})})},
  reset(){sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=exemplo()},'Restaurar')}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset)});
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset,b)});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.chg==='cfg'){const v=parseFloat(t.value.replace(',','.'));if(isFinite(v)&&v>0){S.cfg[t.id.slice(4)]=v;save();render()}}
   if(t.dataset.chg==='dieta'){S.lotes.find(l=>l.id===t.dataset.id).dieta=t.value;save();render()}});
