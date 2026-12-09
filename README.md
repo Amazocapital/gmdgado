@@ -22,6 +22,7 @@ e acesse `http://localhost:8000`.
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
 | Compras | Compra ou produção própria de insumos, gado e outras despesas; estoque e custo médio |
+| Simular | Simulador de compra: preços de boi magro, milho, proteinado, sal e remédio, GMD e venda; mostra a sobra por cabeça e no lote |
 | Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros, backup dos dados |
 
 ## Dados
@@ -42,6 +43,7 @@ Não há servidor: cada aparelho tem os seus próprios lançamentos.
 | `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo` |
 | `compras` | `id`, `i` (insumo), `data`, `t` (toneladas), `valor`, `forn`, `origem` (Compra ou Produção própria) |
 | `despesas` | `id`, `data`, `desc`, `valor` |
+| `sim` | Últimos valores digitados no simulador (veja `simPadrao()`) |
 
 Datas em `AAAA-MM-DD`. Os dados iniciais vêm de `exemplo()` e são fictícios.
 Dados salvos por versões anteriores passam por `migrar()` ao carregar e ao restaurar um backup.
@@ -59,6 +61,8 @@ O backup (tela Custos) copia o objeto `S` como texto e permite restaurar em outr
 - Estoque: compras menos o consumo dos tratos, conforme a composição da dieta.
 - Dias de estoque: estoque / consumo médio dos últimos 7 dias.
 - Custo do lote: alimentação + sanidade + custo fixo diário (`cfg.diaria`, para o que não é lançado) + despesas gerais rateadas por cabeça-dia.
+
+- Simulador: `simCalc()`, independente dos lotes e do estoque. Boi magro a peso ÷ 30; insumos por saco e consumo por cabeça/dia.
 
 Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`.
 

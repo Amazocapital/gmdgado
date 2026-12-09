@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Controle de Confinamento</title>
-<meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, compras de milho, proteinado e outros insumos com estoque e custo médio, registra a venda do lote, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
+<meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, compras de milho, proteinado e outros insumos com estoque e custo médio, registra a venda do lote, simula quanto sobra numa compra de boi magro, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
 <style>
 /* Plano: app de curral, uma coluna de celular, números grandes em fonte condensada, barra inferior fixa. */
@@ -75,16 +75,23 @@ label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4p
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
 .pos{color:var(--ok)}.neg{color:var(--bad)}
 svg.spark{width:100%;height:90px;display:block}
+a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+.g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.sim-top{position:sticky;top:0;z-index:2;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.sim-top.neg{border-left-color:var(--bad)}
+.sim-top b{display:block;font:700 32px/1 var(--disp);font-variant-numeric:tabular-nums}
+.sim-top span{font-size:12px;color:var(--mute)}
+details.card{display:block}details.card summary{cursor:pointer;font-weight:600;min-height:28px}details.card .g2{margin-top:12px}
 </style>
 <main><div class="wrap" id="view"></div></main>
 
 <style>
-nav{display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line)}
-nav a{padding:10px 2px 12px;text-align:center;text-decoration:none;color:var(--mute);font:600 12px var(--body);border-top:3px solid transparent}
+nav{display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line)}
+nav a{flex:1 0 auto;padding:10px 9px 12px;text-align:center;text-decoration:none;color:var(--mute);font:600 12px var(--body);border-top:3px solid transparent}
 nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--acc)}
 </style>
 <nav aria-label="Seções">
-  <a href="#resumo">Resumo</a><a href="#lotes">Lotes</a><a href="#trato">Trato</a><a href="#sanidade">Sanidade</a><a href="#compras">Compras</a><a href="#custos">Custos</a>
+  <a href="#resumo">Resumo</a><a href="#lotes">Lotes</a><a href="#trato">Trato</a><a href="#sanidade">Sanidade</a><a href="#compras">Compras</a><a href="#custos">Custos</a><a href="#simular">Simular</a>
 </nav>
 
 <style>
@@ -155,10 +162,40 @@ function migrar(S){
   if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
     S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
   ['baias','pesagens','tratos','leituras','sanidade','compras','despesas'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
-  S.cfg.diasAlvo??=100;S.cfg.pesoAlvo??=540;return S}
+  S.cfg.diasAlvo??=100;S.cfg.pesoAlvo??=540;S.sim={...simPadrao(),...(S.sim||{})};return S}
 S=migrar(S);
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let ui={lote:null};
+
+// ---------- simulador de compra ----------
+function simPadrao(){return{cab:100,pesoEnt:360,precoCompra:340,frete:0,pMilho:63,pProt:87,pSal:90,remedio:25,gmd:1.5,dias:100,precoVenda:330,rend:54,
+  cMilho:7,cProt:1.2,cSal:60,cVol:5,pVol:320,kgMilho:60,kgProt:30,kgSal:30,diaria:1.8}}
+function simCalc(p){
+  const arrEnt=p.pesoEnt/30,compra=arrEnt*p.precoCompra,pesoFinal=p.pesoEnt+p.gmd*p.dias;
+  const arrVenda=pesoFinal*p.rend/100/15,receita=arrVenda*p.precoVenda;
+  const milho=p.kgMilho?p.cMilho*p.dias*p.pMilho/p.kgMilho:0,prot=p.kgProt?p.cProt*p.dias*p.pProt/p.kgProt:0;
+  const sal=p.kgSal?p.cSal/1000*p.dias*p.pSal/p.kgSal:0,vol=p.cVol*p.dias*p.pVol/1000,fixo=p.diaria*p.dias;
+  const custo=milho+prot+sal+vol+p.remedio+fixo+p.frete,sobra=receita-compra-custo,arrProd=arrVenda-arrEnt;
+  return{arrEnt,compra,pesoFinal,arrVenda,receita,milho,prot,sal,vol,fixo,custo,sobra,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
+    equil:arrVenda>0?(compra+custo)/arrVenda:NaN,compraMax:arrEnt>0?(receita-custo)/arrEnt:NaN,margem:sobra/(compra+custo)*100,meses:p.dias/30}}
+function simTop(){const p=S.sim,r=simCalc(p);
+  return `<div><span>Sobra por cabeça</span><b class="${r.sobra>=0?'pos':'neg'}">${rs(r.sobra)}</b></div><div style="text-align:right"><span>No lote de ${n(p.cab)} cab</span><b class="${r.sobra>=0?'pos':'neg'}" style="font-size:24px">${rs(r.sobra*p.cab)}</b></div>`}
+function simOut(){const p=S.sim,r=simCalc(p),L=(a,b,c)=>`<div><span>${a}</span><span class="num ${c||''}">${b}</span></div>`;
+  return `<div class="kv"><div><b>${rs(r.custoArr)}</b><span>custo da @ produzida</span></div><div><b>${rs(r.equil)}</b><span>venda mínima para empatar, por @</span></div><div><b>${rs(r.compraMax)}</b><span>máximo a pagar no boi magro, por @</span></div></div>
+  <div class="card"><div class="list">
+   ${L(`Compra: ${n(r.arrEnt,1)} @ a ${rs(p.precoCompra)}`,rs(r.compra))}
+   ${L(`Milho: ${n(p.cMilho*p.dias/(p.kgMilho||1),1)} sacas`,rs(r.milho))}
+   ${L(`Proteinado: ${n(p.cProt*p.dias/(p.kgProt||1),1)} sacos`,rs(r.prot))}
+   ${L(`Sal mineral: ${n(p.cSal/1000*p.dias,1)} kg`,rs(r.sal))}
+   ${L(`Volumoso: ${n(p.cVol*p.dias/1000,2)} t`,rs(r.vol))}
+   ${L('Remédios e vacinas',rs(p.remedio))}
+   ${L(`Custo fixo: ${n(p.dias)} dias`,rs(r.fixo))}
+   ${L('Frete e comissão',rs(p.frete))}
+   ${L('<b>Custo total por cabeça</b>','<b>'+rs(r.compra+r.custo)+'</b>')}
+   ${L(`Venda: ${n(r.pesoFinal)} kg, ${n(r.arrVenda,2)} @ a ${rs(p.precoVenda)}`,rs(r.receita))}
+   ${L('<b>Sobra por cabeça</b>','<b>'+rs(r.sobra)+'</b>',r.sobra>=0?'pos':'neg')}
+   ${L('Retorno sobre o dinheiro investido',`${n(r.margem,1)}% em ${n(p.dias)} dias (${n(r.margem/r.meses,1)}% ao mês)`)}
+   ${L('Dinheiro necessário para o lote',rs((r.compra+r.custo)*p.cab))}</div></div>`}
 
 // ---------- cálculos ----------
 const baia=id=>S.baias.find(b=>b.id===id)||{nome:'Sem baia',cap:0};
@@ -235,6 +272,7 @@ resumo(){
    <div class="tile"><b>${A.length}</b><span>lotes ativos</span></div>
    <div class="tile"><b>${n(gm,2)}</b><span>GMD médio, kg/dia</span></div>
    <div class="tile"><b>${rs(cArr)}</b><span>custo da @ produzida</span></div></div>
+  <a class="btn" href="#simular">Simular uma compra de gado</a>
   <h3>Precisa de atenção</h3>
   ${al.length?al.map(a=>`<div class="alert ${a[0]==='bad'?'bad':''}">${esc(a[1])}</div>`).join(''):'<div class="sub">Nada pendente hoje.</div>'}
   <h3>Ocupação das baias</h3>
@@ -316,6 +354,17 @@ compras(){
   <h3>Histórico de compras</h3>
   <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}${h.col?` <button class="link" data-act="excluir" data-col="${h.col}" data-id="${h.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>`},
 
+simular(){const p=S.sim,f=(k,l)=>`<label>${l}<input id="sim-${k}" data-sim="${k}" type="number" inputmode="decimal" step="any" min="0" value="${p[k]}"></label>`;
+  return `<div class="row"><h2>Simulador de compra</h2><button class="link" data-act="simReset">Voltar ao exemplo</button></div>
+  <div class="sub">Troque os valores de exemplo pelos preços do dia. A conta refaz a cada número digitado.</div>
+  <div class="sim-top ${simCalc(p).sobra<0?'neg':''}" id="sim-top">${simTop()}</div>
+  <div class="card"><h3 style="margin:0">Boi magro</h3><div class="g2">${f('cab','Cabeças')+f('pesoEnt','Peso de entrada (kg)')+f('precoCompra','Compra (R$/@)')+f('frete','Frete e comissão (R$/cab)')}</div></div>
+  <div class="card"><h3 style="margin:0">Preço dos insumos</h3><div class="g2">${f('pMilho',`Milho (R$/saca de ${n(p.kgMilho)} kg)`)+f('pProt',`Proteinado (R$/saco de ${n(p.kgProt)} kg)`)+f('pSal',`Sal mineral (R$/saco de ${n(p.kgSal)} kg)`)+f('remedio','Remédios e vacinas (R$/cab)')}</div></div>
+  <div class="card"><h3 style="margin:0">Desempenho e venda</h3><div class="g2">${f('gmd','GMD médio (kg/dia)')+f('dias','Dias de cocho')+f('precoVenda','Venda (R$/@)')+f('rend','Rendimento de carcaça (%)')}</div></div>
+  <details class="card"><summary>Consumo por cabeça e outros ajustes</summary><div class="g2">${f('cMilho','Milho (kg/cab/dia)')+f('cProt','Proteinado (kg/cab/dia)')+f('cSal','Sal mineral (g/cab/dia)')+f('cVol','Volumoso (kg/cab/dia)')+f('pVol','Volumoso (R$/t)')+f('diaria','Custo fixo (R$/cab/dia)')+f('kgMilho','Saca de milho (kg)')+f('kgProt','Saco de proteinado (kg)')+f('kgSal','Saco de sal (kg)')}</div></details>
+  <h3>Resultado por cabeça</h3><div id="sim-out">${simOut()}</div>
+  <div class="sub">Boi magro comprado a 50% de rendimento (peso ÷ 30). O simulador não mexe nos lotes nem no estoque.</div>`},
+
 custos(){
   const c=S.cfg;
   return `<h2>Custos e resultado</h2>
@@ -346,7 +395,7 @@ custos(){
 };
 
 // ---------- navegação ----------
-const ROTAS=['resumo','lotes','trato','sanidade','compras','custos'];
+const ROTAS=['resumo','lotes','trato','sanidade','compras','custos','simular'];
 function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)?h:'resumo'}
 function render(){const r=rota();
   document.getElementById('view').innerHTML=V[r]();
@@ -378,6 +427,7 @@ const optLotes=()=>ativos().map(l=>[l.id,l.nome]);
 const ACT={
  abrir(d){ui.lote=d.id;if(rota()!=='lotes')location.hash='lotes';else render();document.querySelector('main').scrollTop=0},
  voltar(){ui.lote=null;render()},
+ simReset(){S.sim=simPadrao();save();render()},
  novoLote(){sheet('Novo lote','Entrada de animais no confinamento.',[
    {id:'nome',label:'Nome do lote',type:'text',full:1},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'entrada',label:'Data de entrada',type:'date',val:HOJE},
    {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)'},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])}],
@@ -414,9 +464,12 @@ const ACT={
  novoEvento(){if(!ativos().length)return;sheet('Novo evento de sanidade','',[{id:'lote',label:'Lote',opts:optLotes()},{id:'tipo',label:'Tipo',opts:['Vacina','Vermífugo','Tratamento','Morte'].map(x=>[x,x])},
    {id:'produto',label:'Produto ou motivo',type:'text',full:1},{id:'cab',label:'Cabeças'},{id:'custo',label:'Custo total (R$)',zero:1,val:0},{id:'data',label:'Data',type:'date',val:HOJE,full:1}],
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.sanidade.push({id:uid(),...o,cab:Math.round(o.cab)})})},
- reset(){sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=exemplo()},'Restaurar')}
+ reset(){sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset,b)});
+document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.sim)return;
+  const v=parseFloat(String(t.value).replace(',','.'));S.sim[t.dataset.sim]=isFinite(v)&&v>=0?v:0;save();
+  const r=simCalc(S.sim),top=document.getElementById('sim-top');top.innerHTML=simTop();top.classList.toggle('neg',r.sobra<0);document.getElementById('sim-out').innerHTML=simOut()});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.chg==='cfg'){const v=parseFloat(t.value.replace(',','.'));if(isFinite(v)&&v>0){S.cfg[t.id.slice(4)]=v;save();render()}}
   if(t.dataset.chg==='dieta'){S.lotes.find(l=>l.id===t.dataset.id).dieta=t.value;save();render()}});
