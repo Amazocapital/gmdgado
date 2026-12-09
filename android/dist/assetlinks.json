@@ -1,0 +1,14 @@
+[
+    {
+        "target":  {
+                       "sha256_cert_fingerprints":  [
+                                                        "AB:BE:F8:C7:02:63:76:6F:05:21:AE:83:65:94:7F:5E:5D:00:AC:EA:32:78:DA:23:95:48:62:67:AB:91:18:0D"
+                                                    ],
+                       "namespace":  "android_app",
+                       "package_name":  "br.com.ruralcafe.confinamento"
+                   },
+        "relation":  [
+                         "delegate_permission/common.handle_all_urls"
+                     ]
+    }
+]

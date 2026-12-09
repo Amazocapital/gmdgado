@@ -1,7 +1,7 @@
 // Service worker: guarda o aplicativo no aparelho para abrir sem internet.
 // Os DADOS não passam por aqui: ficam no localStorage e sobem pela API (/api), que nunca é guardada em cache.
 // Ao mudar a lista de arquivos, troque a VERSAO para os aparelhos baixarem tudo de novo.
-const VERSAO = 'confinamento-v2';
+const VERSAO = 'confinamento-v3';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -44,6 +44,7 @@ self.addEventListener('fetch', (e) => {
   const url = new URL(req.url);
   if (req.method !== 'GET' || url.origin !== location.origin) return;
   if (url.pathname.includes('/api/')) return; // dados: sempre direto na rede
+  if (url.pathname.endsWith('.apk')) return; // instalador do Android: sempre direto na rede
 
   const pagina = req.mode === 'navigate' || url.pathname.endsWith('/') || url.pathname.endsWith('/index.html');
   if (pagina) {

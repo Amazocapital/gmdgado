@@ -620,7 +620,8 @@ conta(){
   const inst=standalone()?'':`<h3>Instalar no celular</h3><div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
     /iPhone|iPad|iPod/.test(navigator.userAgent)?'No iPhone: abra este endereço no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O aplicativo passa a abrir pelo ícone e funciona sem internet.':
     'No Android: no menu do Chrome (⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial". No iPhone: pelo Safari, Compartilhar e "Adicionar à Tela de Início". Depois de instalado, funciona sem internet.'}</div>
-    ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}</div>`;
+    ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}
+    ${location.protocol==='https:'&&!/iPhone|iPad|iPod/.test(navigator.userAgent)?'<a class="btn" href="confinamento.apk">Baixar o aplicativo Android (APK)</a><div class="sub">Abra este link no celular Android. Ao instalar, o Android pede para permitir a instalação por esta fonte.</div>':''}</div>`;
   if(!Y.farm||!Y.token)return `<h2>Conta e sincronização</h2>
    ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para enviar ${pend()?`os ${pend()} lançamentos que estão guardados neste aparelho`:'e receber os lançamentos'}.</div>`:''}
    <div class="card"><div class="sub">Com a conta, todo mundo da equipe vê o mesmo confinamento. O aplicativo continua funcionando sem internet: o que for lançado offline sobe sozinho quando a conexão voltar.</div>

@@ -27,12 +27,13 @@ A instalação e o uso offline exigem HTTPS (ou `localhost`).
 | Tela | Função |
 |---|---|
 | Resumo | Cabeças, GMD médio, custo da @ produzida, alertas, ocupação das baias |
-| Lotes | Cadastro, ficha do lote, pesagens, previsão de abate, venda com resultado realizado |
+| Lotes | Cadastro, ficha do lote, pesagens, previsão de abate, troca de baia, venda parcial e final, trato por dia, relatório de fechamento |
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
 | Estoque | Estoque geral de alimentos, medicamentos e outros itens; entradas, saídas diretas, custo médio, valor parado; compra de gado e outras despesas |
 | Simular | Simulador de compra: preços de boi magro, milho, proteinado, sal e remédio, GMD e venda; mostra a sobra por cabeça e no lote |
 | Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros, backup dos dados |
+| Conta | Entrar, convite, equipe e níveis de acesso (dono, membro, tratador, consulta), instalar no celular |
 
 ## Dados
 
@@ -60,7 +61,7 @@ ali primeiro, por isso funciona sem internet.
 | `baias` | `id`, `nome`, `cap` |
 | `insumos` | `id`, `nome`, `ms` (%), `cat` (Alimento, Medicamento, Outro), `un` (kg, dose, frasco, litro, unidade) |
 | `dietas` | `id`, `nome`, `comp` [{`i` insumo, `p` % da matéria natural}] |
-| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`} |
+| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`}, `parciais` [{`id`, `data`, `cab`, `peso`, `rend`, `preco`}] |
 | `pesagens` | `id`, `lote`, `data`, `peso` |
 | `tratos` | `id`, `lote`, `data`, `kg`, `dieta` |
 | `leituras` | `id` (`lote_data`), `lote`, `data`, `nota` (0 a 4) |
@@ -73,7 +74,7 @@ ali primeiro, por isso funciona sem internet.
 Datas em `AAAA-MM-DD`. Os dados iniciais vêm de `exemplo()` e são fictícios.
 Dados salvos por versões anteriores passam por `migrar()` ao carregar e ao restaurar um backup.
 
-Lançamentos de pesagem, trato, sanidade, insumo e despesa podem ser excluídos pela interface (`ACT.excluir`).
+Lançamentos de pesagem, trato, sanidade, insumo, saída e despesa podem ser editados (`ACT.editar`) e excluídos (`ACT.excluir`) pela interface.
 O backup (tela Custos) copia o objeto `S` como texto; sem conta, permite restaurar em outro aparelho.
 
 ## Regras de cálculo
@@ -93,11 +94,25 @@ O backup (tela Custos) copia o objeto `S` como texto; sem conta, permite restaur
 
 Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`.
 
+## Produção
+
+- Endereço: https://ruralcafepainel.com.br/gmd/ (VM `ruralcafe-production-v2`, serviço `gmd-confinamento`, porta interna 8031).
+- Código em `/opt/gmd-confinamento/app`, banco em `/var/lib/gmd-confinamento/gmd.sqlite3`, backup diário em `/var/lib/gmd-confinamento/backups` (14 dias).
+- Configuração em `/etc/gmd-confinamento.env` (inclui a chave de instalação `GMD_SETUP_KEY`).
+- nginx: bloco "GMD" dentro de `/etc/nginx/sites-available/cotacoes-rural`.
+- O endereço é provisório, dentro do domínio do painel. O ideal é um endereço próprio (ex.: `gmd.` em um dos domínios): exige criar o registro DNS no registro.br, depois certificado e novo APK.
+- Atualizar: `git archive` do commit -> `/tmp/gmd-deploy.tgz` na VM -> script de instalação (troca `app/`, reinicia o serviço).
+
+## Android
+
+Projeto em `android/` (Trusted Web Activity que abre o endereço de produção). APK para instalar direto:
+https://ruralcafepainel.com.br/gmd/confinamento.apk. A chave de assinatura fica fora do repositório, na pasta
+`.gmd-android` do usuário do Windows (faça backup: sem ela não dá para atualizar o aplicativo). Veja `android/README.md`.
+iPhone: instalar pelo Safari (Compartilhar > Adicionar à Tela de Início).
+
 ## Pendências
 
-- Publicar na VM (serviço systemd + nginx + HTTPS em um endereço próprio).
-- Lojas (Play Store e App Store): empacotar com Capacitor quando for a hora; a API já aceita CORS por `GMD_CORS_ORIGINS`.
-- Níveis de acesso (tratador sem ver custos, sócio só consulta).
-- Editar um lançamento (hoje só dá para excluir e lançar de novo).
-- Venda parcial do lote e troca de baia.
-- Histórico de trato por dia e relatório de fechamento do lote.
+- Endereço próprio (DNS) no lugar do caminho `/gmd/` do painel.
+- Lojas: Play Store (o `.aab` já é gerado) e App Store (exige Mac e conta Apple).
+- Esconder custos do tratador também no servidor (hoje é só na interface).
+- Editar a composição de uma dieta e excluir cadastros (baia, item, dieta, lote).
