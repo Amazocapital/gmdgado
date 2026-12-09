@@ -28,7 +28,7 @@ def test_convite_cria_membro_que_grava_tudo(client, headers, member):
     assert response.json()["papel"] == "membro"
 
 
-@pytest.mark.parametrize("col", ["pesagens", "tratos", "leituras", "sanidade"])
+@pytest.mark.parametrize("col", ["pesagens", "tratos", "leituras", "sanidade", "manejos"])
 def test_tratador_grava_manejo(client, headers, member, col):
     assert set_role(client, headers, member["user"]["id"], "tratador").json() == {"ok": True}
     response = push(client, member["token"], [change(col)])
@@ -36,7 +36,8 @@ def test_tratador_grava_manejo(client, headers, member, col):
     assert response.json()["papel"] == "tratador"
 
 
-@pytest.mark.parametrize("col", ["lotes", "compras", "despesas", "saidas", "cfg", "baias", "insumos", "dietas"])
+@pytest.mark.parametrize("col", ["lotes", "compras", "despesas", "saidas", "cfg", "baias", "insumos", "dietas",
+                                 "negocios", "cargas", "silos"])
 def test_tratador_nao_grava_o_resto_e_nada_e_aplicado(client, headers, member, col):
     set_role(client, headers, member["user"]["id"], "tratador")
     record_id = "cfg" if col == "cfg" else "r1"

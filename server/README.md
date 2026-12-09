@@ -97,7 +97,7 @@ Limites adicionais de texto: nome da fazenda 120 caracteres e rótulo do aparelh
 |---|---|---|
 | `dono` | tudo | tudo; administra convite, membros e papéis |
 | `membro` | tudo | tudo (padrão de quem entra por convite) |
-| `tratador` | tudo | só `pesagens`, `tratos`, `leituras`, `sanidade` |
+| `tratador` | tudo | só `pesagens`, `tratos`, `leituras`, `sanidade`, `manejos` |
 | `consulta` | tudo | nada |
 
 - `POST /api/farm/membros/{user_id}/papel` com `{"papel": "membro"|"tratador"|"consulta"}` (só o dono). Vale na próxima requisição do usuário, sem revogar tokens.

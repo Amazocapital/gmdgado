@@ -30,6 +30,9 @@ A instalação e o uso offline exigem HTTPS (ou `localhost`).
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
 | Estoque | Estoque geral de alimentos, medicamentos e outros itens; entradas, saídas diretas, custo médio, valor parado; compra de gado e outras despesas |
+| Negócios e cargas | Compra ou venda combinada (insumo ou gado), cargas com placa, motorista, nota e peso, situação "a caminho" ou "chegou", saldo a receber, pré-contrato para copiar ou imprimir |
+| Silagem | Silos, ensilagens (área, toneladas, custo), abertura e saldo por silo |
+| Manejo | Agenda de tarefas (pesagem, vacinação, apartação, embarque), pendências no Resumo |
 | Simular | Simulador de compra: preços de boi magro, milho, proteinado, sal e remédio, GMD e venda; mostra a sobra por cabeça e no lote |
 | Custos | Custo por lote, @ produzida, margem se vendesse hoje, parâmetros, backup dos dados |
 | Conta | Entrar, convite, equipe e níveis de acesso (dono, membro, tratador, consulta), instalar no celular |
@@ -50,6 +53,8 @@ ali primeiro, por isso funciona sem internet.
   fila e recebe as alterações dos outros em `POST /api/sync`. Roda ao salvar, ao voltar a conexão, ao reabrir o
   aplicativo e a cada 30 segundos.
 - Conflito: por registro, vale a alteração mais recente (hora do aparelho). Exclusão também sincroniza.
+- Coleção nova: além de `COLS` e do servidor, aumente `ESQ` no `index.html`. O aparelho que atualiza relê tudo do servidor, porque a versão antiga descartava as coleções que não conhecia.
+- Entrada de estoque de carga tem id `cg_` + id da carga, e o lote de gado recebido tem `lt_` + id da carga: dois aparelhos que recebem a mesma carga offline chegam ao mesmo registro. Depois de cada sincronização completa, `reconciliar()` refaz essas entradas pelo negócio e pela carga que ficaram valendo.
 - Todo registro sincronizado precisa de `id`. `S.sim` (simulador) não sincroniza.
 - Com conta, "restaurar backup" e "voltar ao exemplo" ficam desligados, porque apagariam os dados da equipe.
 - Ao entrar num confinamento que já tem dados, o que havia no aparelho é guardado em `confinamento-antes-de-entrar`.
@@ -68,6 +73,13 @@ ali primeiro, por isso funciona sem internet.
 | `compras` | `id`, `i` (item), `data`, `q` (quantidade na unidade do item; kg para alimentos), `valor`, `forn`, `origem` (Compra ou Produção própria) |
 | `saidas` | `id`, `i` (item), `q`, `data`, `lote` (id do lote, `geral` ou `perda`) |
 | `despesas` | `id`, `data`, `desc`, `valor` |
+| `negocios` | `id`, `tipo` (Compra, Venda), `obj` (insumo, gado), `status` (aberto, encerrado, cancelado), `data`, `parte`, `doc`, `tel`, `entrega`, `local`, `pag`, `obs`; insumo: `i`, `qt`, `emb` (kg por unidade), `pu` (R$ por unidade); gado: `desc`, `cab`, `peso`, `preco` (R$/@) |
+| `cargas` | `id`, `neg` (negócio), `st` (transito, chegou), `data` (chegada ou previsão), `placa`, `mot`, `nf`, `q` (kg, unidade do item ou cabeças), `frete`, `obs`, `compra` (entrada de estoque criada), `lote` e `peso` (gado) |
+| `silos` | `id`, `nome`, `i` (item do estoque), `cap` (t), `abertura` |
+| `manejos` | `id`, `tipo`, `data` (marcado para), `lote` (vazio = geral), `desc`, `resp`, `feito` (data), `obs` |
+
+Campos extras: `compras.carga` (entrada criada por uma carga; só se edita pela carga), `compras.silo` e `compras.area` (ensilagem), `lotes.carga`,
+`cfg.nome`, `cfg.doc` e `cfg.cidade` (dados do dono para o pré-contrato).
 | `sim` | Últimos valores digitados no simulador (veja `simPadrao()`) |
 
 Datas em `AAAA-MM-DD`. Os dados iniciais vêm de `exemplo()` e são fictícios.
@@ -90,8 +102,10 @@ O backup (tela Custos) copia o objeto `S` como texto; sem conta, permite restaur
 - Custo do lote: alimentação + sanidade + custo fixo diário (`cfg.diaria`, para o que não é lançado) + despesas gerais rateadas por cabeça-dia.
 
 - Simulador: `simCalc()`, independente dos lotes e do estoque. Boi magro a peso ÷ 30; insumos por saco e consumo por cabeça/dia.
+- Negócio: saldo = combinado menos cargas que chegaram (`negInfo()`). A carga de compra de insumo que chega vira entrada de estoque pelo preço do negócio mais o frete (`ligarCarga()`); a de gado cria o lote com o preço do negócio. Venda não mexe no estoque.
+- Silagem: o consumo do item sai primeiro do que não está em silo e depois dos silos abertos, pela ordem de abertura (`silosInfo()`).
 
-Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`.
+Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`; as novas em `negInfo()`, `ligarCarga()` e `silosInfo()`.
 
 ## Produção
 

@@ -141,6 +141,12 @@ body.gate nav,body.gate #chip{display:none}
 .entrar{align-items:center;text-align:center;gap:6px;padding:8px 0 2px}
 .entrar img{width:84px;height:84px;border-radius:20px;box-shadow:var(--shadow)}
 .code{font:700 30px/1 var(--disp);letter-spacing:.18em;font-variant-numeric:tabular-nums;user-select:all}
+.doc{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 var(--body);background:var(--soft);border-radius:10px;padding:12px;margin:0;-webkit-user-select:text;user-select:text}
+.item{flex-direction:column;gap:6px}
+.item .row{justify-content:flex-start;gap:12px}
+#print{display:none}
+@media print{html,body{height:auto}body{display:block;background:#fff}body>*{display:none!important}
+ body>#print{display:block!important;white-space:pre-wrap;font:12pt/1.55 Georgia,"Times New Roman",serif;color:#000;margin:0}}
 </style>
 <main><div class="wrap" id="view"></div></main>
 
@@ -182,6 +188,7 @@ nav a[aria-current="page"] .ic{background:var(--acc-soft);color:var(--acc)}
   </form>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
+<pre id="print" aria-hidden="true"></pre>
 
 <script>
 // ---------- datas e formato ----------
@@ -235,7 +242,7 @@ function exemplo(){
   return S;
 }
 // confinamento novo: cadastros padrão (baias, itens e dietas), sem lotes nem lançamentos. Os ids fixos fazem dois aparelhos chegarem ao mesmo resultado.
-function base(){const E=exemplo();return{cfg:E.cfg,baias:E.baias,insumos:E.insumos,dietas:E.dietas,compras:[],saidas:[],despesas:[],lotes:[],pesagens:[],tratos:[],leituras:[],sanidade:[]}}
+function base(){const E=exemplo();return{cfg:E.cfg,baias:E.baias,insumos:E.insumos,dietas:E.dietas,compras:[],saidas:[],despesas:[],lotes:[],pesagens:[],tratos:[],leituras:[],sanidade:[],negocios:[],cargas:[],silos:[],manejos:[]}}
 const vazio=()=>({...base(),baias:[],insumos:[],dietas:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
@@ -244,7 +251,7 @@ if(!S||!S.lotes)S=vazio(); // sem conta o aparelho não mostra nada; exemplo() f
 function migrar(S){
   if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
     S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
-  ['baias','pesagens','tratos','leituras','sanidade','compras','despesas','saidas'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
+  ['baias','pesagens','tratos','leituras','sanidade','compras','despesas','saidas','negocios','cargas','silos','manejos'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   S.insumos.forEach(i=>{i.cat??='Alimento';i.un??='kg'});S.compras.forEach(c=>{if(c.q==null)c.q=(c.t||0)*1000});
   S.leituras.forEach(x=>{x.id??=x.lote+'_'+x.data}); // todo registro precisa de id para sincronizar
   S.cfg.diasAlvo??=100;S.cfg.pesoAlvo??=540;S.sim={...simPadrao(),...(S.sim||{})};return S}
@@ -255,11 +262,15 @@ let ui={lote:null};
 // O aparelho sempre grava em S (localStorage) e trabalha sem internet. Com conta, cada registro alterado entra na fila Y.out
 // (chave "coleção/id" -> hora da alteração) e sobe para o servidor quando há conexão; o que os outros lançaram desce na mesma chamada.
 // Conflito: vale a alteração mais recente de cada registro. S.sim (simulador) fica só no aparelho.
-const SKEY='confinamento-sync',COLS=['baias','insumos','dietas','lotes','pesagens','tratos','leituras','sanidade','compras','saidas','despesas'];
+const SKEY='confinamento-sync',COLS=['baias','insumos','dietas','lotes','pesagens','tratos','leituras','sanidade','compras','saidas','despesas','negocios','cargas','silos','manejos'];
 const API=(document.querySelector('meta[name="api-base"]')||{}).content||'api/';
-const Y0=()=>({token:null,user:null,farm:null,rev:0,out:{},by:{},ok:0,me:null,novo:false});
+// ESQ: aumente ao acrescentar coleção em COLS. A versão antiga do aplicativo descarta o que não conhece e avança a revisão;
+// por isso, ao atualizar, o aparelho relê tudo do servidor (rev 0). A fila do que ainda não subiu é mantida.
+const ESQ=2;
+const Y0=()=>({token:null,user:null,farm:null,rev:0,out:{},by:{},ok:0,me:null,novo:false,esq:ESQ});
 let Y;try{Y=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
-Y={...Y0(),...(Y||{})};
+const reler=!!(Y&&Y.farm&&Y.esq!==ESQ);
+Y={...Y0(),...(Y||{})};if(reler)Y.rev=0;Y.esq=ESQ;
 const saveY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(Y))}catch(e){}};
 const gravar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('A memória deste aparelho está cheia. O último lançamento pode não ter sido guardado.')}};
 function snap(){const m={};COLS.forEach(c=>S[c].forEach(r=>{if(r&&r.id!=null)m[c+'/'+r.id]=JSON.stringify(r)}));m['cfg/cfg']=JSON.stringify(S.cfg);return m}
@@ -289,7 +300,7 @@ function aplicar(ch){let mud=0;for(const c of ch){if(c.col!=='cfg'&&!COLS.includ
 function agendar(ms){clearTimeout(tmr);tmr=setTimeout(sync,ms)}
 async function sync(manual){
   if(!Y.token||Y.novo||ocup)return;if(!navigator.onLine){chip();if(manual===true)toast('Sem internet. Os lançamentos sobem quando a conexão voltar.');return}
-  ocup=true;chip();let mud=0,erro=null;
+  ocup=true;chip();let mud=0,erro=null,completo=false;
   try{for(let v=0;v<40;v++){
       const keys=Object.keys(Y.out).slice(0,1500),sent={};
       const changes=keys.map(k=>{sent[k]=Y.out[k];const i=k.indexOf('/'),col=k.slice(0,i),id=k.slice(i+1);return{col,id,data:reg(col,id),ts:Y.out[k]}});
@@ -298,12 +309,14 @@ async function sync(manual){
       if(aplicar(r.changes||[])){mud=1;gravar()}
       if(r.papel&&Y.user&&r.papel!==Y.user.papel){Y.user.papel=r.papel;mud=1}
       Y.rev=r.rev;Y.ok=Date.now();saveY();
-      if(!r.more&&!pend())break}
+      if(!r.more){completo=true;if(!pend())break}}
   }catch(e){erro=e;if(e.status===401){Y.token=null;saveY();toast('Sua sessão foi encerrada. Entre de novo para sincronizar.')}
     else if(e.status===403&&e.api){try{localStorage.setItem('confinamento-antes-de-entrar',JSON.stringify(S))}catch(z){} // o acesso mudou: o que estava na fila não pode subir; volta a mostrar o que está no servidor
       const sim=S.sim;S=migrar(vazio());S.sim=sim;SH=snap();Y.out={};Y.rev=0;gravar();saveY();mud=1;toast(e.msg);carregarMe();agendar(300)}
     else if(manual===true)toast(e.msg)}
   ocup=false;rede=!!(erro&&erro.rede);falha=erro&&!erro.rede&&erro.status!==401&&erro.status!==403?erro.msg:'';chip();
+  // só com tudo recebido: refaz as entradas de estoque das cargas a partir dos registros que venceram os conflitos
+  if(!erro&&completo&&['dono','membro'].includes(papel())&&reconciliar()){mud=1;save()}
   if(!erro&&manual===true)toast('Tudo sincronizado.');
   if(mud||fechado()||rota()==='conta')renderSeguro()}
 function chip(){const el=document.getElementById('chip'),p=pend();let st,tx;
@@ -379,6 +392,67 @@ function estoque(){const de=addD(HOJE,-7);return S.insumos.map(i=>{
   S.saidas.forEach(x=>{if(x.i===i.id)usa(x.q,x.data)});
   S.sanidade.forEach(e=>{if(e.i===i.id&&e.q)usa(e.q,e.data)});
   const kg=comp-cons,dia=c7/7,cm=custoMedio(S,i.id);return{i,comp,cons,kg,dia,dias:dia>0?kg/dia:Infinity,cm,valor:kg*cm}})}
+// ---------- negócios, cargas, silagem e manejo ----------
+// Negócio = o que foi combinado (compra ou venda). Carga = cada caminhão desse negócio. A carga de compra de insumo que chegou
+// cria a entrada em S.compras (campo carga); a de gado cria o lote. Assim o estoque e os custos continuam saindo dos mesmos lugares.
+const EMBS=[[1000,'Tonelada','tonelada','toneladas'],[60,'Saca de 60 kg','saca de 60 kg','sacas de 60 kg'],[40,'Saco de 40 kg','saco de 40 kg','sacos de 40 kg'],
+  [30,'Saco de 30 kg','saco de 30 kg','sacos de 30 kg'],[25,'Saco de 25 kg','saco de 25 kg','sacos de 25 kg'],[1,'Quilo','kg','kg']];
+const embOpts=EMBS.map(e=>[String(e[0]),e[1]]);
+const embTxt=(g,pl)=>{const it=insumo(g.i);if(it.un!=='kg')return it.un+(pl?'s':'');return (EMBS.find(x=>x[0]===+g.emb)||EMBS[5])[pl?3:2]};
+const cargasDe=id=>S.cargas.filter(c=>c.neg===id);
+function negInfo(g){const gado=g.obj==='gado',it=gado?null:insumo(g.i),cs=cargasDe(g.id);
+  const tot=gado?g.cab:g.qt*(g.emb||1),rec=cs.filter(c=>c.st==='chegou').reduce((a,c)=>a+c.q,0),via=cs.filter(c=>c.st!=='chegou').reduce((a,c)=>a+c.q,0);
+  const valor=gado?(g.tipo==='Venda'?g.cab*g.peso*S.cfg.rend/100/15*g.preco:g.cab*g.peso/30*g.preco):g.qt*g.pu;
+  const saldo=Math.max(0,tot-rec),aberto=g.status==='aberto',f=q=>gado?n(q)+' cab':fq(it,q);
+  return{gado,it,cs,tot,rec,via,saldo,valor,aberto,f,compra:g.tipo==='Compra',nome:gado?(g.desc||'Gado'):it.nome,
+    atrasado:aberto&&saldo>0&&!!g.entrega&&g.entrega<HOJE,preco:gado?rs(g.preco,2)+'/@':rs(g.pu,2)+' por '+embTxt(g,0),pct:tot?Math.min(100,rec/tot*100):0}}
+// mantém a entrada de estoque igual à carga: cria ao chegar, atualiza ao editar, apaga se a carga voltar a "a caminho"
+// O id da entrada (e do lote, no gado) sai do id da carga: dois aparelhos que recebem a mesma carga offline chegam ao mesmo registro.
+const cgId=c=>'cg_'+c.id,ltId=c=>'lt_'+c.id;
+function ligarCarga(c){const g=S.negocios.find(x=>x.id===c.neg);if(!g||g.obj!=='insumo'||g.tipo!=='Compra')return;
+  const id=cgId(c),k=S.compras.find(x=>x.id===id);
+  if(c.st!=='chegou'){if(k)S.compras=S.compras.filter(x=>x!==k);if(c.compra)delete c.compra;return}
+  const d={i:g.i,origem:'Compra',q:c.q,valor:c.q/(g.emb||1)*g.pu+(c.frete||0),data:c.data,forn:g.parte+(c.placa?' · placa '+c.placa:''),carga:c.id};
+  if(k)Object.assign(k,d);else S.compras.push({id,...d});if(c.compra!==id)c.compra=id}
+// depois de sincronizar: negócio e carga podem ter sido alterados em aparelhos diferentes; a entrada de estoque é recalculada pelo que ficou valendo
+function reconciliar(){const foto=()=>JSON.stringify(S.compras.filter(k=>k.carga)),antes=foto(),viva=new Set();
+  S.cargas.forEach(c=>{const g=S.negocios.find(x=>x.id===c.neg);if(g&&g.obj==='insumo'&&g.tipo==='Compra'&&c.st==='chegou'){viva.add(cgId(c));ligarCarga(c)}});
+  S.compras=S.compras.filter(k=>!k.carga||viva.has(k.id));return foto()!==antes}
+// comprado e ainda não entregue, por item
+function aReceber(){const m={};S.negocios.forEach(g=>{if(g.obj==='insumo'&&g.tipo==='Compra'&&g.status==='aberto'){const x=negInfo(g);if(x.saldo>0)m[g.i]=(m[g.i]||0)+x.saldo}});return m}
+function contrato(g){const x=negInfo(g),c=S.cfg,L='______________________________',eu=[c.nome||L,c.doc||L],ele=[g.parte,g.doc||L],[vend,comp]=x.compra?[ele,eu]:[eu,ele];
+  const qtd=x.gado?`${n(g.cab)} cabeças de ${g.desc||'gado bovino'}, com peso médio estimado de ${n(g.peso)} kg por cabeça`
+    :`${n(g.qt,g.qt%1?2:0)} ${embTxt(g,g.qt!==1)} de ${x.nome}${x.it.un==='kg'&&+g.emb!==1?`, equivalentes a ${n(x.tot)} kg`:''}`;
+  const preco=x.gado?`R$ ${n(g.preco,2)} por arroba${x.compra?', calculada pelo peso vivo dividido por 30 (rendimento de 50%)':' de carcaça'}`:`R$ ${n(g.pu,2)} por ${embTxt(g,0)}`;
+  return ['PRÉ-CONTRATO DE COMPRA E VENDA',`Ref. ${g.id.slice(-6).toUpperCase()} · negócio fechado em ${df(g.data)}`,'',
+   'VENDEDOR: '+vend[0],'CPF/CNPJ: '+vend[1],'','COMPRADOR: '+comp[0],'CPF/CNPJ: '+comp[1],'',
+   `1. OBJETO: ${qtd}.`,'',
+   `2. PREÇO: ${preco}, no valor total estimado de R$ ${n(x.valor,2)}. O valor final será apurado pela quantidade e pelo peso efetivamente entregues.`,'',
+   `3. ENTREGA: ${g.entrega?'até '+df(g.entrega):'em data a combinar entre as partes'}${g.local?', em '+g.local:''}.`,'',
+   `4. PAGAMENTO: ${g.pag||'a combinar entre as partes'}.`,'',
+   `5. CONFERÊNCIA: a quantidade e o peso serão conferidos no recebimento, ${x.gado?'por contagem e pesagem dos animais':'por pesagem em balança ou romaneio'}, na presença das partes ou de seus representantes.`,'',
+   ...(g.obs?[`6. OBSERVAÇÕES: ${g.obs}`,'']:[]),
+   `${g.obs?7:6}. Este pré-contrato registra as condições combinadas entre as partes e será substituído pela nota fiscal ou pelo contrato definitivo.`,'',
+   `${c.cidade||'____________________'}, ${new Date(HOJE+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})}.`,'','',
+   L,'VENDEDOR: '+vend[0],'','',L,'COMPRADOR: '+comp[0]].join('\n')}
+// silagem por silo: as ensilagens são entradas de estoque com o campo silo. O consumo do insumo (trato, saídas e perdas) é descontado
+// primeiro do que não está em silo e depois dos silos abertos, pela ordem de abertura. Silo fechado fica inteiro.
+function silosInfo(){const E=estoque(),out=[];
+  S.insumos.forEach(it=>{const ss=S.silos.filter(s=>s.i===it.id);if(!ss.length)return;const e=E.find(x=>x.i.id===it.id),k=s=>s.abertura||'9999';
+    const cons={},usa=(q,d)=>{cons[d]=(cons[d]||0)+q}; // consumo do item por dia, pelas mesmas fontes de estoque()
+    S.tratos.forEach(t=>{const d=S.dietas.find(x=>x.id===t.dieta),c=d&&d.comp&&d.comp.find(x=>x.i===it.id);if(c)usa(t.kg*c.p/100,t.data)});
+    S.saidas.forEach(x=>{if(x.i===it.id)usa(x.q,x.data)});S.sanidade.forEach(x=>{if(x.i===it.id&&x.q)usa(x.q,x.data)});
+    const ent=S.compras.filter(c=>c.i===it.id),av=ent.filter(c=>!ss.some(s=>s.id===c.silo)).sort((a,b)=>a.data<b.data?-1:1).map(c=>({c,uso:0}));
+    const L=[...ss].sort((a,b)=>k(a)<k(b)?-1:k(a)>k(b)?1:0).map(s=>({s,en:ent.filter(c=>c.silo===s.id).sort((a,b)=>a.data<b.data?1:-1),uso:0}));
+    // dia a dia: primeiro o que já havia fora de silo naquela data, depois os silos já abertos, pela ordem de abertura
+    Object.keys(cons).sort().forEach(d=>{let r=cons[d];
+      for(const a of av){if(r<=0)break;if(a.c.data>d)continue;const t=Math.min(r,a.c.q-a.uso);a.uso+=t;r-=t}
+      for(const x of L){if(r<=0)break;if(!x.s.abertura||x.s.abertura>d)continue;const t=Math.min(r,Math.max(0,x.en.reduce((a,c)=>a+(c.data<=d?c.q:0),0)-x.uso));x.uso+=t;r-=t}});
+    L.forEach(x=>{const q=x.en.reduce((a,c)=>a+c.q,0);
+      out.push({s:x.s,it,en:x.en,q,uso:x.uso,saldo:q-x.uso,dia:e.dia,val:x.en.reduce((a,c)=>a+c.valor,0),area:x.en.reduce((a,c)=>a+(c.area||0),0),ult:x.en.length?x.en[0].data:''})})});
+  return out}
+const TIPOS_MANEJO=['Pesagem','Vacinação','Vermifugação','Apartação','Troca de baia','Recebimento de gado','Embarque','Limpeza de cocho e bebedouro','Manutenção','Outro'];
+const loteNome=id=>{const l=S.lotes.find(x=>x.id===id);return l?l.nome:'Geral'};
 const cabDias=l=>l.cab*Math.max(1,diff(l.entrada,l.status==='ativo'?HOJE:(l.saida||HOJE)));
 const ativos=()=>S.lotes.filter(l=>l.status==='ativo');
 const cabMedio=(l,cab,fim)=>{const dias=Math.max(1,diff(l.entrada,fim));return cab+(l.parciais||[]).reduce((a,x)=>a+x.cab*Math.min(1,Math.max(1,diff(l.entrada,x.data))/dias),0)};
@@ -425,6 +499,12 @@ function alertas(){
   });
   estoque().forEach(e=>{if(e.kg<0)out.push(['bad',`${e.i.nome}: estoque negativo. Falta lançar alguma compra.`]);
     else if(e.dias<10)out.push(['bad',`${e.i.nome}: estoque para ${n(e.dias)} dias (${fq(e.i,e.kg)}).`])});
+  S.negocios.forEach(g=>{const x=negInfo(g);if(x.atrasado)out.push(['bad',`${x.nome} de ${g.parte}: entrega venceu em ${dm(g.entrega)} e ainda faltam ${x.f(x.saldo)}.`])});
+  S.cargas.forEach(c=>{if(c.st==='chegou'||c.data>HOJE)return;const g=S.negocios.find(x=>x.id===c.neg);if(!g)return;
+    out.push(['warn',`Carga de ${negInfo(g).nome}${c.placa?' (placa '+c.placa+')':''} ${c.data<HOJE?'estava prevista para '+dm(c.data):'prevista para hoje'}. Confirme a chegada.`])});
+  const mp=S.manejos.filter(m=>!m.feito&&m.data<=HOJE).sort((a,b)=>a.data<b.data?-1:1);
+  mp.slice(0,5).forEach(m=>out.push([m.data<HOJE?'bad':'warn',`Manejo ${m.data<HOJE?'atrasado desde '+dm(m.data):'de hoje'}: ${m.tipo}${m.desc?', '+m.desc:''} (${loteNome(m.lote)}).`]));
+  if(mp.length>5)out.push(['warn',`Mais ${mp.length-5} tarefas de manejo pendentes.`]);
   return out;
 }
 
@@ -548,16 +628,17 @@ sanidade(){
 compras(){
   const E=estoque(),gado=S.lotes.reduce((a,l)=>a+stats(l).compra,0),desp=S.despesas.reduce((a,d)=>a+d.valor,0);
   const comprado=S.compras.reduce((a,c)=>a+c.valor,0),emEst=E.reduce((a,e)=>a+Math.max(0,e.valor),0),usado=comprado-emEst;
-  const hist=[...S.compras.map(c=>{const it=insumo(c.i);return{d:c.data,col:'compras',id:c.id,t:c.origem==='Produção própria'?'Produção':'Insumo',k:'ok',txt:`${it.nome} · ${fq(it,c.q)}`,
-      sub:`${c.forn||'Sem fornecedor'} · ${it.un==='kg'?rs(c.valor/c.q*1000)+'/t':rs(c.valor/c.q,2)+'/'+it.un}`,v:c.valor}}),
+  const AR=aReceber();
+  const hist=[...S.compras.map(c=>{const it=insumo(c.i);return{d:c.data,col:c.carga?'':'compras',id:c.id,t:c.origem==='Produção própria'?'Produção':'Insumo',k:'ok',txt:`${it.nome} · ${fq(it,c.q)}`,
+      sub:`${c.forn||'Sem fornecedor'}${c.carga?' · carga de negócio':''} · ${it.un==='kg'?rs(c.valor/c.q*1000)+'/t':rs(c.valor/c.q,2)+'/'+it.un}`,v:c.valor}}),
     ...S.lotes.map(l=>({d:l.entrada,t:'Gado',k:'warn',txt:`${l.nome} · ${l.cab} cab`,sub:`${n(l.pesoEnt)} kg a ${rs(l.precoCompra)}/@`,v:stats(l).compra})),
     ...S.despesas.map(x=>({d:x.data,col:'despesas',id:x.id,t:'Despesa',k:'',txt:x.desc,sub:'Rateada entre os lotes por cabeça-dia',v:x.valor}))].sort((a,b)=>a.d<b.d?1:-1);
   const sai=[...S.saidas].sort((a,b)=>a.data<b.data?1:-1);
-  const linha=e=>`<div><div class="row"><div><div class="name">${esc(e.i.nome)}</div><div class="sub">${fq(e.i,e.kg)} de ${fq(e.i,e.comp)} · custo médio ${e.i.un==='kg'?rs(e.cm*1000)+'/t':rs(e.cm,2)+'/'+e.i.un} · ${rs(Math.max(0,e.valor))} parados</div></div>
+  const linha=e=>`<div><div class="row"><div><div class="name">${esc(e.i.nome)}</div><div class="sub">${fq(e.i,e.kg)} de ${fq(e.i,e.comp)} · custo médio ${e.i.un==='kg'?rs(e.cm*1000)+'/t':rs(e.cm,2)+'/'+e.i.un} · ${rs(Math.max(0,e.valor))} parados${AR[e.i.id]?` · <b>${fq(e.i,AR[e.i.id])} comprados a receber</b>`:''}</div></div>
     <span class="pill ${e.kg<0||e.dias<10?'bad':e.dias<20?'warn':'ok'}">${e.kg<0?'negativo':isFinite(e.dias)?n(e.dias)+' dias':e.kg>0?'em estoque':'zerado'}</span></div>
     <div class="bar"><i style="width:${e.comp?Math.max(0,Math.min(100,e.kg/e.comp*100)):0}%"></i></div></div>`;
   return `<h2>Estoque e compras</h2>
-  <div class="acts"><button class="btn pri" data-act="comprarInsumo">Entrada de alimento</button><button class="btn pri" data-act="comprarItem">Entrada de medicamento ou outro</button><button class="btn" data-act="saida">Saída de estoque</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button><button class="btn" data-act="novoInsumo">Novo item de estoque</button></div>
+  <div class="acts"><button class="btn pri" data-act="comprarInsumo">Entrada de alimento</button><button class="btn pri" data-act="comprarItem">Entrada de medicamento ou outro</button><button class="btn" data-act="saida">Saída de estoque</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button><button class="btn" data-act="novoInsumo">Novo item de estoque</button><a class="btn" href="#negocios">Negócios e cargas</a><a class="btn" href="#silagem">Silagem por silo</a></div>
   <h3>Posição geral dos insumos</h3>
   <div class="kv"><div><b>${rs(comprado)}</b><span>comprado ou produzido</span></div><div><b>${rs(usado)}</b><span>usado e alocado</span></div><div><b>${rs(emEst)}</b><span>parado em estoque</span></div></div>
   <div class="sub">Só o que sai do estoque vira custo. O que foi comprado e não foi usado continua aqui, com o seu valor, e não pesa em nenhum lote.</div>
@@ -614,8 +695,75 @@ custos(){
   `<div class="card"><div class="sub">Sem conta, os lançamentos ficam só neste aparelho. Para compartilhar com a equipe, entre na sua conta. Também dá para copiar o backup aqui e restaurar em outro aparelho.</div>
    <div class="acts"><button class="btn" data-act="backup">Copiar backup</button><button class="btn" data-act="restaurar">Restaurar de um backup</button><button class="btn" data-act="reset">Voltar aos dados de exemplo</button><a class="btn" href="#conta">Entrar na conta</a></div></div>`}`},
 
+negocios(){
+  if(ui.neg){const g=S.negocios.find(x=>x.id===ui.neg);if(g)return V.negocio(g)}
+  const ord=(a,b)=>(a.entrega||'9999')<(b.entrega||'9999')?-1:1,ab=S.negocios.filter(g=>g.status==='aberto').sort(ord),enc=S.negocios.filter(g=>g.status!=='aberto').sort((a,b)=>a.data<b.data?1:-1);
+  const via=S.cargas.filter(c=>c.st!=='chegou'&&S.negocios.some(g=>g.id===c.neg)).sort((a,b)=>a.data<b.data?-1:1);
+  const pend=ab.reduce((a,g)=>{const x=negInfo(g);return a+(x.tot?x.valor*x.saldo/x.tot:0)},0);
+  const card=g=>{const x=negInfo(g);return `<div class="card"><div class="row"><div><div class="name">${esc(x.nome)}</div><div class="sub">${g.tipo==='Compra'?'Compra de':'Venda para'} ${esc(g.parte)} · fechado em ${dm(g.data)} · ${x.preco}</div></div>
+    <span class="pill ${!x.aberto?'':x.atrasado?'bad':x.saldo<=0?'ok':'warn'}">${g.status==='cancelado'?'cancelado':!x.aberto?'encerrado':x.saldo<=0?'entregue':x.atrasado?'atrasado':g.entrega?'até '+dm(g.entrega):'em aberto'}</span></div>
+    <div><div class="row"><span class="num"><b>${x.f(x.rec)}</b> de ${x.f(x.tot)} ${x.compra?'recebidos':'entregues'}</span><span class="sub">${x.via?x.f(x.via)+' a caminho':x.cs.length+' carga'+(x.cs.length===1?'':'s')}</span></div><div class="bar"><i style="width:${x.pct}%"></i></div></div>
+    <button class="link" data-act="abrirNeg" data-id="${g.id}" style="align-self:flex-start">Abrir negócio</button></div>`};
+  return `<h2>Negócios e cargas</h2>
+  <div class="sub">Registre o que foi combinado e depois cada caminhão. A carga que chega entra sozinha no estoque, ou vira lote no caso do gado.</div>
+  <div class="acts"><button class="btn pri" data-act="novoNegocio" data-obj="insumo">Negócio de insumo</button><button class="btn pri" data-act="novoNegocio" data-obj="gado">Negócio de gado</button><button class="btn" data-act="dadosContrato">Meus dados para o contrato</button></div>
+  <div class="kv"><div><b>${ab.length}</b><span>negócios em aberto</span></div><div><b>${via.length}</b><span>cargas a caminho</span></div><div><b>${rs(pend)}</b><span>valor ainda a entregar</span></div></div>
+  ${via.length?`<h3>Cargas a caminho</h3><div class="card"><div class="list">${via.map(c=>{const g=S.negocios.find(x=>x.id===c.neg),x=negInfo(g);
+    return `<div class="item"><span><span class="pill ${c.data<HOJE?'bad':c.data===HOJE?'warn':''}">${c.data<HOJE?'atrasada':c.data===HOJE?'hoje':dm(c.data)}</span> ${esc(x.nome)} · ${x.f(c.q)}<br><span class="sub">${esc(g.parte)}${c.placa?' · placa '+esc(c.placa):''}${c.mot?' · '+esc(c.mot):''}</span></span>
+     <span class="row"><button class="btn sm" data-act="chegou" data-id="${c.id}">${x.compra?'Chegou':'Saiu'}</button><button class="link" data-act="abrirNeg" data-id="${g.id}">ver negócio</button></span></div>`}).join('')}</div></div>`:''}
+  <h3>Em aberto</h3>${ab.map(card).join('')||'<div class="sub">Nenhum negócio em aberto.</div>'}
+  ${enc.length?'<h3>Encerrados</h3>'+enc.map(card).join(''):''}`},
+
+negocio(g){const x=negInfo(g),L=(a,b)=>b?`<div><span>${a}</span><span class="num" style="white-space:normal;text-align:right">${b}</span></div>`:'';
+  return `<button class="link" data-act="voltarNeg" style="align-self:flex-start">‹ Todos os negócios</button>
+  <div class="row"><div><h2>${esc(x.nome)}</h2><div class="sub">${g.tipo==='Compra'?'Compra de':'Venda para'} ${esc(g.parte)}${g.doc?' · '+esc(g.doc):''}${g.tel?' · '+esc(g.tel):''}</div></div>
+   <span class="pill ${!x.aberto?'':x.atrasado?'bad':x.saldo<=0?'ok':'warn'}">${g.status==='cancelado'?'cancelado':!x.aberto?'encerrado':x.saldo<=0?'entregue':x.atrasado?'atrasado':'em aberto'}</span></div>
+  <div class="kv"><div><b>${x.f(x.tot)}</b><span>combinado</span></div><div><b>${x.f(x.rec)}</b><span>${x.compra?'recebido':'entregue'}</span></div><div><b>${x.f(x.saldo)}</b><span>saldo${x.via?' · '+x.f(x.via)+' a caminho':''}</span></div></div>
+  <div class="card"><div class="list">${L('Fechado em',df(g.data))}${L('Preço',x.preco)}${L('Valor total estimado',rs(x.valor,2))}${x.gado?L('Peso médio estimado',n(g.peso)+' kg'):''}
+   ${L('Entrega até',g.entrega?df(g.entrega):'')}${L('Local de entrega',esc(g.local||''))}${L('Pagamento',esc(g.pag||''))}${L('Observações',esc(g.obs||''))}</div></div>
+  <div class="acts">${x.aberto?`<button class="btn pri" data-act="novaCarga" data-id="${g.id}">${x.compra?'Nova carga':'Novo embarque'}</button>`:''}<button class="btn" data-act="editar" data-col="negocios" data-id="${g.id}">Editar negócio</button>
+   ${x.aberto?`<button class="btn" data-act="encerrarNeg" data-id="${g.id}">Encerrar</button>`:`<button class="btn" data-act="reabrirNeg" data-id="${g.id}">Reabrir</button>`}${x.cs.length?'':`<button class="btn bad" data-act="excluirNeg" data-id="${g.id}">Excluir</button>`}</div>
+  <div class="card"><h3 style="margin:0">${x.compra?'Cargas':'Embarques'}</h3>
+   ${x.cs.length?`<div class="list">${[...x.cs].sort((a,b)=>a.data<b.data?1:-1).map(c=>{const ok=c.st==='chegou';
+     return `<div class="item"><span><span class="pill ${ok?'ok':c.data<HOJE?'bad':'warn'}">${ok?(x.compra?'chegou':'saiu'):'a caminho'}</span> ${x.f(c.q)}${c.placa?' · placa '+esc(c.placa):''}<br>
+      <span class="sub">${ok?dm(c.data):'previsão '+dm(c.data)}${c.mot?' · '+esc(c.mot):''}${c.nf?' · NF '+esc(c.nf):''}${c.frete?' · frete '+rs(c.frete,2):''}${c.lote?' · lote '+esc(loteNome(c.lote)):''}${c.obs?' · '+esc(c.obs):''}${por('cargas',c.id)}</span></span>
+      <span class="row">${ok?'':`<button class="btn sm" data-act="chegou" data-id="${c.id}">${x.compra?'Chegou':'Saiu'}</button>`}${c.lote?`<button class="link" data-act="abrir" data-id="${c.lote}">abrir lote</button>`:''}
+       <span class="links"><button class="link" data-act="editar" data-col="cargas" data-id="${c.id}">editar</button> · <button class="link" data-act="excluirCarga" data-id="${c.id}">excluir</button></span></span></div>`}).join('')}</div>`
+    :`<div class="sub">Nenhuma carga lançada. Quando o caminhão sair ou chegar, registre aqui com placa, motorista e peso.</div>`}</div>
+  <div class="card"><div class="row"><h3 style="margin:0">Pré-contrato</h3><span class="row"><button class="btn sm" data-act="copiarContrato" data-id="${g.id}">Copiar</button><button class="btn sm" data-act="imprimirContrato" data-id="${g.id}">Imprimir</button></span></div>
+   <pre class="doc">${esc(contrato(g))}</pre>
+   <div class="sub">Minuta simples para registrar o combinado, montada com os dados deste negócio. ${S.cfg.nome?'':'Preencha seus dados em "Meus dados para o contrato" para sair com o seu nome. '}Em negócio de valor alto, peça a revisão de um advogado.</div></div>`},
+
+silagem(){const I=silosInfo(),tot=I.reduce((a,x)=>a+x.saldo,0),dia=[...new Set(I.map(x=>x.it.id))].reduce((a,id)=>a+I.find(x=>x.it.id===id).dia,0);
+  return `<div class="row"><h2>Silagem</h2><button class="btn pri" data-act="novoSilo">Novo silo</button></div>
+  ${I.length?`<div class="kv"><div><b>${n(tot/1000,1)} t</b><span>nos silos</span></div><div><b>${n(dia/1000,1)} t</b><span>consumo por dia (7 dias)</span></div><div><b>${dia>0?n(tot/dia):'–'}</b><span>dias de silagem</span></div></div>`
+   :'<div class="card"><div class="sub">Cadastre cada silo (trincheira, superfície ou bag) e lance o que foi ensilado. O que entra aqui já conta no estoque e no custo da dieta.</div></div>'}
+  ${I.map(x=>{const s=x.s,ab=!!s.abertura,vazio=ab&&x.q>0&&x.saldo<=0;
+   return `<div class="card"><div class="row"><div><div class="name">${esc(s.nome)}</div><div class="sub">${esc(x.it.nome)}${s.cap?' · capacidade '+n(s.cap)+' t':''}${x.area?' · '+n(x.area,1)+' ha · '+n(x.q/1000/x.area,1)+' t/ha':''}</div></div>
+     <span class="pill ${vazio?'':ab?'warn':'ok'}">${!x.q?'sem ensilagem':vazio?'vazio':ab?'aberto em '+dm(s.abertura):'fechado'}</span></div>
+    <div><div class="row"><span class="num"><b>${fq(x.it,x.saldo)}</b> de ${fq(x.it,x.q)}</span><span class="sub">${ab&&x.saldo>0&&x.dia>0?n(x.saldo/x.dia)+' dias no consumo atual':!ab&&x.ult?'fechado há '+diff(x.ult,HOJE)+' dias':''}</span></div>
+     <div class="bar"><i style="width:${x.q?x.saldo/x.q*100:0}%"></i></div></div>
+    ${x.en.length?`<div class="list">${x.en.map(c=>`<div><span>Ensilagem · ${dm(c.data)}<br><span class="sub">${fq(x.it,c.q)}${c.area?' · '+n(c.area,1)+' ha':''}${c.forn?' · '+esc(c.forn):''}${por('compras',c.id)}</span></span>
+      <span class="num cst">${rs(c.valor/c.q*1000)}/t ${ed('compras',c.id)}</span></div>`).join('')}</div>`:''}
+    <div class="acts"><button class="btn pri" data-act="ensilar" data-id="${s.id}">Registrar ensilagem</button>${ab?`<button class="btn" data-act="fecharSilo" data-id="${s.id}">Desfazer abertura</button>`:`<button class="btn" data-act="abrirSilo" data-id="${s.id}">Abrir silo</button>`}
+     <button class="btn" data-act="editar" data-col="silos" data-id="${s.id}">Editar</button>${x.en.length?'':`<button class="btn bad" data-act="excluirSilo" data-id="${s.id}">Excluir</button>`}</div></div>`}).join('')}
+  ${I.length?'<div class="sub">O consumo vem do trato (pela dieta), das saídas diretas e das perdas lançadas no Estoque. Ele é descontado dos silos abertos, pela ordem de abertura; silo fechado fica inteiro. Para registrar perda de silagem, use "Saída de estoque" com destino "Perda ou ajuste".</div>':''}`},
+
+manejo(){const k=(a,b)=>a.data<b.data?-1:1,pe=S.manejos.filter(m=>!m.feito&&m.data<=HOJE).sort(k),px=S.manejos.filter(m=>!m.feito&&m.data>HOJE).sort(k),fe=S.manejos.filter(m=>m.feito).sort((a,b)=>a.feito<b.feito?1:-1);
+  const li=m=>`<div class="item"><span><span class="pill ${m.feito?'ok':m.data<HOJE?'bad':m.data===HOJE?'warn':''}">${m.feito?'feito '+dm(m.feito):m.data<HOJE?'atrasado':m.data===HOJE?'hoje':dm(m.data)}</span> <b>${esc(m.tipo)}</b>${m.desc?' · '+esc(m.desc):''}<br>
+    <span class="sub">${m.feito||m.data<HOJE?'marcado para '+dm(m.data)+' · ':''}${esc(loteNome(m.lote))}${m.resp?' · '+esc(m.resp):''}${m.obs?' · '+esc(m.obs):''}${por('manejos',m.id)}</span></span>
+    <span class="row">${m.feito?`<button class="link" data-act="reabrirManejo" data-id="${m.id}">reabrir</button>`:`<button class="btn sm" data-act="concluirManejo" data-id="${m.id}">Concluir</button>`}${ed('manejos',m.id)}</span></div>`;
+  const bloco=(t,L,v)=>`<h3>${t}</h3><div class="card">${L.length?`<div class="list">${L.map(li).join('')}</div>`:`<div class="sub">${v}</div>`}</div>`;
+  return `<div class="row"><h2>Manejo</h2><button class="btn pri" data-act="novoManejo">Nova tarefa</button></div>
+  <div class="kv"><div><b>${pe.filter(m=>m.data<HOJE).length}</b><span>atrasadas</span></div><div><b>${pe.filter(m=>m.data===HOJE).length}</b><span>para hoje</span></div><div><b>${px.length}</b><span>programadas</span></div></div>
+  ${bloco('Para fazer',pe,'Nada pendente até hoje.')}${bloco('Programado',px,'Nenhuma tarefa programada.')}
+  ${fe.length?bloco('Feito',ui.tudoM?fe:fe.slice(0,10),'')+(fe.length>10?`<button class="link" data-act="tudoM" style="align-self:flex-start">${ui.tudoM?'Mostrar só as últimas 10':`Ver as ${fe.length} concluídas`}</button>`:''):''}`},
+
 mais(){const it=(h,ic,t,s)=>`<a href="#${h}"><span class="ic">${IC[ic]}</span><span><b>${t}</b><span class="sub">${s}</span></span><span class="seta">›</span></a>`;
   return `<h2>Mais</h2><div class="menu">
+   ${it('manejo','manejo','Manejo','Agenda de tarefas: pesagem, vacinação, apartação, embarque')}
+   ${semCusto()?'':it('negocios','negocios','Negócios e cargas','Compras e vendas combinadas, caminhões, placa e pré-contrato')}
+   ${it('silagem','silagem','Silagem','Silos, ensilagem, abertura e quanto ainda tem')}
    ${it('sanidade','sanidade','Sanidade','Vacinas, vermífugos, tratamentos e mortes')}
    ${semCusto()?'':it('custos','custos','Custos e resultado','Custo por lote, margem e parâmetros')+it('simular','simular','Simulador de compra','Quanto sobra numa compra de boi magro')}
    ${it('conta','conta','Conta e sincronização',Y.farm?esc(Y.farm.nome)+' · '+esc(Y.user?Y.user.nome:''):'Entrar, convidar a equipe e instalar no celular')}</div>`},
@@ -677,14 +825,16 @@ const IC={resumo:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z
   trato:'<path d="M3 10h18l-2 9H5z"/><path d="M8 10V7M12 10V4M16 10V7"/>',compras:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   mais:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',sanidade:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/>',
   custos:'<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',simular:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
-  conta:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+  conta:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
+  negocios:'<path d="M2 6h11v10H2zM13 10h4l4 3v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
+  silagem:'<path d="M6 21V9a6 6 0 0 1 12 0v12zM6 13h12M6 17h12"/>',manejo:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>'};
 for(const k in IC)IC[k]=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
 let instalar=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 
 // ---------- navegação ----------
-const ROTAS=['resumo','lotes','trato','sanidade','compras','custos','simular','mais','conta'];
+const ROTAS=['resumo','lotes','trato','sanidade','compras','custos','simular','mais','conta','negocios','silagem','manejo'];
 const ABAS=[['resumo','Resumo'],['lotes','Lotes'],['trato','Trato'],['compras','Estoque'],['mais','Mais']];
-const FECHADAS=['compras','custos','simular']; // telas de dinheiro, fora do alcance do tratador
+const FECHADAS=['compras','custos','simular','negocios']; // telas de dinheiro, fora do alcance do tratador
 let navDe='';
 function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)&&!(semCusto()&&FECHADAS.includes(h))?h:'resumo'}
 function render(){const r=rota(),aba=ABAS.some(a=>a[0]===r)?r:'mais',pp=papel();pendR=false;
@@ -698,7 +848,7 @@ const editando=()=>{const a=document.activeElement;return sh.classList.contains(
 function renderSeguro(){if(editando()){pendR=true;return}render()}
 document.addEventListener('focusout',()=>{if(pendR)setTimeout(()=>{if(pendR)renderSeguro()},200)});
 const entrada=()=>{const v=document.getElementById('view');v.classList.remove('in');void v.offsetWidth;v.classList.add('in')};
-addEventListener('hashchange',()=>{if(ui.manter)ui.manter=false;else ui.lote=null;render();entrada();document.querySelector('main').scrollTop=0});
+addEventListener('hashchange',()=>{if(ui.manter)ui.manter=false;else{ui.lote=null;ui.neg=null}render();entrada();document.querySelector('main').scrollTop=0});
 const setHoje=()=>{document.getElementById('hoje').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})};setHoje();
 
 // ---------- formulário em folha ----------
@@ -747,11 +897,28 @@ const ACT={
    sanidade(){sheet('Editar evento',x.tipo,[{id:'produto',label:'Produto ou motivo',type:'text',full:1,val:x.produto},{id:'cab',label:'Cabeças',val:x.cab},dt,
      x.i?{id:'q',label:`Quantidade usada (${insumo(x.i).un})`,val:x.q,full:1}:{id:'custo',label:'Custo total (R$)',zero:1,val:x.custo,full:1}],
      o=>{if(fut(o))return fut(o);if(x.i)o.custo=o.q*custoMedio(S,x.i);o.cab=Math.round(o.cab);Object.assign(x,o)})},
+   negocios(){const gado=x.obj==='gado',it=gado?null:insumo(x.i),T=(id,label,o)=>({id,label,type:'text',val:x[id]||'',...o});
+     sheet('Editar negócio',gado?'Gado':it.nome,[T('parte',x.tipo==='Compra'?'Vendedor (nome)':'Comprador (nome)',{full:1}),T('doc','CPF ou CNPJ',{opt:1}),T('tel','Telefone',{opt:1}),
+      ...(gado?[T('desc','Categoria',{full:1}),{id:'cab',label:'Cabeças',val:x.cab},{id:'peso',label:'Peso médio estimado (kg)',val:x.peso},{id:'preco',label:'Preço (R$/@)',val:x.preco}]
+        :[{id:'qt',label:'Quantidade',val:x.qt},...(it.un==='kg'?[{id:'emb',label:'Unidade',opts:embOpts,val:x.emb}]:[]),{id:'pu',label:'Preço por unidade (R$)',val:x.pu}]),
+      {id:'data',label:'Fechado em',type:'date',val:x.data},{id:'entrega',label:'Entrega até',type:'date',opt:1,val:x.entrega||''},T('local','Local de entrega',{opt:1,full:1}),T('pag','Pagamento (prazo e forma)',{opt:1,full:1}),T('obs','Observações',{opt:1,full:1})],
+      o=>{if(o.data>HOJE)return 'A data do negócio não pode ser futura.';if(o.entrega&&o.entrega<o.data)return 'A entrega não pode ser antes do fechamento.';
+        if(o.emb)o.emb=+o.emb;if(gado){o.cab=Math.round(o.cab);if(o.cab<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(x,o);
+        cargasDe(x.id).forEach(c=>{ligarCarga(c);const l=gado&&x.tipo==='Compra'&&S.lotes.find(q=>q.id===c.lote);if(l)l.precoCompra=x.preco})})}, // o preço corrigido vale também para o lote que já entrou
+   cargas(){const g=S.negocios.find(q=>q.id===x.neg);if(!g)return;const i=negInfo(g),ok=x.st==='chegou',T=(id,label,o)=>({id,label,type:'text',opt:1,val:x[id]||'',...o});
+     sheet(i.compra?'Editar carga':'Editar embarque',x.lote?'Para corrigir cabeças ou peso do lote que entrou, edite o lote.':i.nome,[
+      ...(x.lote?[]:[{id:'data',label:ok?'Data':'Previsão',type:'date',val:x.data},{id:'q',label:i.gado?'Cabeças':i.it.un==='kg'?'Peso líquido (kg)':`Quantidade (${i.it.un})`,val:x.q}]),
+      T('placa','Placa'),T('mot','Motorista'),T('nf',i.gado?'Nota fiscal ou GTA':'Nota fiscal'),...(i.compra&&!i.gado?[{id:'frete',label:'Frete pago à parte (R$)',zero:1,val:x.frete||0}]:[]),T('obs','Observações',{full:1})],
+      o=>{if(ok&&o.data>HOJE)return 'A data não pode ser futura.';if(o.placa)o.placa=o.placa.toUpperCase();if(i.gado&&o.q!=null){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(x,o);ligarCarga(x)})},
+   silos(){sheet('Editar silo',insumo(x.i).nome,[{id:'nome',label:'Nome',type:'text',full:1,val:x.nome},{id:'cap',label:'Capacidade (t), se souber',zero:1,val:x.cap||0,full:1}],o=>{Object.assign(x,o)})},
+   manejos(){sheet('Editar tarefa','',[{id:'tipo',label:'Tipo',opts:TIPOS_MANEJO.map(t=>[t,t]),val:x.tipo},{...dt,label:'Marcado para'},{id:'lote',label:'Lote',opts:[['','Geral (todo o confinamento)'],...S.lotes.filter(l=>l.status==='ativo'||l.id===x.lote).map(l=>[l.id,l.nome])],val:x.lote||'',opt:1,full:1},
+      {id:'desc',label:'O que fazer',type:'text',opt:1,full:1,val:x.desc||''},{id:'resp',label:'Responsável',type:'text',opt:1,full:1,val:x.resp||''}],o=>{Object.assign(x,o)})},
    baias(){sheet('Editar baia','',[{id:'nome',label:'Nome',type:'text',full:1,val:x.nome},{id:'cap',label:'Capacidade (cabeças)',full:1,val:x.cap}],o=>{x.nome=o.nome;x.cap=Math.round(o.cap)})},
    lotes(){const s=stats(x);sheet('Editar lote','Para trocar o lote de baia, escolha a baia nova.',[{id:'nome',label:'Nome do lote',type:'text',full:1,val:x.nome},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome]),val:x.baia},
      {id:'entrada',label:'Data de entrada',type:'date',val:x.entrada},{id:'cab',label:'Cabeças que entraram',val:x.cab},{id:'pesoEnt',label:'Peso médio de entrada (kg)',val:x.pesoEnt},{id:'precoCompra',label:'Compra (R$/@)',val:x.precoCompra,full:1}],
      o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';const fora=s.mortes+s.cabVp;if(Math.round(o.cab)<=fora)return `Já saíram ${fora} cabeças deste lote (mortes e vendas).`;
-       if(s.pes.some(q=>q.data<=o.entrada))return 'Há pesagem antes dessa data de entrada.';Object.assign(x,o,{cab:Math.round(o.cab)})})}};
+       if(s.pes.some(q=>q.data<=o.entrada))return 'Há pesagem antes dessa data de entrada.';Object.assign(x,o,{cab:Math.round(o.cab)});
+       const c=S.cargas.find(q=>q.lote===x.id);if(c)Object.assign(c,{q:x.cab,peso:x.pesoEnt,data:x.entrada})})}}; // a carga que trouxe o lote acompanha a correção
   if(F[d.col])F[d.col]()},
  vendaParcial(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda parcial de '+l.nome,'Saída de parte dos animais. O lote continua ativo com os que ficaram.',[
    {id:'data',label:'Data da saída',type:'date',val:HOJE},{id:'cab',label:'Cabeças vendidas'},{id:'peso',label:'Peso médio (kg)',val:Math.round(s.pesoAtual)},
@@ -799,7 +966,7 @@ const ACT={
   sheet('Novo lote','Entrada de animais no confinamento.',[
    {id:'nome',label:'Nome do lote',type:'text',full:1},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'entrada',label:'Data de entrada',type:'date',val:HOJE},
    {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)'},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])}],
-   o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
+   o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
  pesar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Nova pesagem',l.nome,[{id:'data',label:'Data',type:'date',val:HOJE},{id:'peso',label:'Peso médio (kg)'}],
    o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';S.pesagens.push({id:uid(),lote:l.id,...o})})},
  encerrar(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda de '+l.nome,'Registra a saída, libera a baia e fecha o resultado do lote com os dados reais.',[
@@ -807,7 +974,7 @@ const ACT={
    {id:'rend',label:'Rendimento de carcaça (%)',val:S.cfg.rend},{id:'preco',label:'Preço de venda (R$/@)',val:S.cfg.precoVenda,full:1}],
    o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';if(o.cab>s.cab)return `O lote tem ${s.cab} cabeças.`;if(o.rend>70)return 'Confira o rendimento de carcaça.';
      l.venda={cab:Math.round(o.cab),peso:o.peso,rend:o.rend,preco:o.preco};l.status='encerrado';l.saida=o.data},'Registrar venda')},
- excluir(d){const nomes={pesagens:'esta pesagem',tratos:'este trato',sanidade:'este evento',compras:'esta entrada de insumo',despesas:'esta despesa',saidas:'esta saída'};if(!nomes[d.col])return;
+ excluir(d){const nomes={pesagens:'esta pesagem',tratos:'este trato',sanidade:'este evento',compras:'esta entrada de insumo',despesas:'esta despesa',saidas:'esta saída',manejos:'esta tarefa'};if(!nomes[d.col])return;
    sheet('Excluir '+nomes[d.col]+'?','O lançamento é apagado e os cálculos são refeitos.',[],()=>{S[d.col]=S[d.col].filter(x=>x.id!==d.id)},'Excluir')},
  backup(d,b){const txt=JSON.stringify(S),manual=()=>sheet('Backup dos dados','Não foi possível copiar sozinho. Selecione todo o texto e copie.',[{id:'j',label:'Dados',type:'area',val:txt,full:1}],()=>{},'Fechar');
    try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Backup copiado'},manual)}catch(e){manual()}},
@@ -851,10 +1018,89 @@ const ACT={
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';let custo=o.custo,q=0;
      if(o.i){if(!(o.qt>0))return 'Informe a quantidade usada do estoque.';const e=estoque().find(x=>x.i.id===o.i);if(o.qt>e.kg+1e-9)return `Só há ${fq(e.i,Math.max(0,e.kg))} em estoque.`;q=o.qt;custo=q*e.cm}
      const ev={id:uid(),lote:o.lote,tipo:o.tipo,produto:o.produto,cab:Math.round(o.cab),data:o.data,custo};if(o.i){ev.i=o.i;ev.q=q}S.sanidade.push(ev)})},
+ // ----- negócios e cargas -----
+ abrirNeg(d){ui.neg=d.id;if(rota()!=='negocios'){ui.manter=true;location.hash='negocios'}else render();document.querySelector('main').scrollTop=0},
+ voltarNeg(){ui.neg=null;render()},
+ tudoM(){ui.tudoM=!ui.tudoM;render()},
+ dadosContrato(){const c=S.cfg;sheet('Meus dados para o contrato','Saem no pré-contrato como comprador (nas compras) ou vendedor (nas vendas).',[
+   {id:'nome',label:'Nome ou razão social',type:'text',opt:1,full:1,val:c.nome||''},{id:'doc',label:'CPF ou CNPJ',type:'text',opt:1,full:1,val:c.doc||''},{id:'cidade',label:'Cidade e estado',type:'text',opt:1,full:1,val:c.cidade||''}],
+   o=>{Object.assign(S.cfg,o)})},
+ novoNegocio(d){const gado=d.obj==='gado',T=(id,label,o)=>({id,label,type:'text',...o});if(!gado&&!S.insumos.length)return ACT.novoInsumo();
+  sheet(gado?'Negócio de gado':'Negócio de insumo','Registre o que foi combinado. As cargas são lançadas depois, uma a uma, quando saírem ou chegarem.',[
+   {id:'tipo',label:'Operação',opts:[['Compra','Compra'],['Venda','Venda']]},{id:'data',label:'Fechado em',type:'date',val:HOJE},
+   ...(gado?[T('desc','Categoria (novilha, boi magro, vaca)',{full:1})]:[{id:'i',label:'Item',opts:S.insumos.map(i=>[i.id,i.un==='kg'?i.nome:`${i.nome} (${i.un})`]),full:1}]),
+   T('parte','Vendedor ou comprador (nome)',{full:1}),T('doc','CPF ou CNPJ',{opt:1}),T('tel','Telefone',{opt:1}),
+   ...(gado?[{id:'cab',label:'Cabeças'},{id:'peso',label:'Peso médio estimado (kg)'},{id:'preco',label:'Preço (R$/@)',full:1}]
+     :[{id:'qt',label:'Quantidade'},{id:'emb',label:'Unidade (para itens em kg)',opts:embOpts,val:'60'},{id:'pu',label:'Preço por unidade (R$)',full:1}]),
+   {id:'entrega',label:'Entrega até',type:'date',opt:1},T('local','Local de entrega',{opt:1}),T('pag','Pagamento (prazo e forma)',{opt:1,full:1}),T('obs','Observações',{opt:1,full:1})],
+   o=>{if(o.data>HOJE)return 'A data do negócio não pode ser futura.';if(o.entrega&&o.entrega<o.data)return 'A entrega não pode ser antes do fechamento.';
+     const g={id:uid(),obj:gado?'gado':'insumo',status:'aberto',...o};if(gado){g.cab=Math.round(g.cab);if(g.cab<1)return 'Informe pelo menos 1 cabeça.'}else g.emb=insumo(o.i).un==='kg'?+o.emb:1;
+     S.negocios.push(g);ui.neg=g.id;if(rota()!=='negocios'){ui.manter=true;location.hash='negocios'}},'Registrar negócio')},
+ novaCarga(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const x=negInfo(g),T=(id,label,o)=>({id,label,type:'text',opt:1,...o}),loteNovo=x.gado&&x.compra;
+  sheet(x.compra?'Nova carga':'Novo embarque',`${x.nome} · ${g.parte} · saldo de ${x.f(Math.max(0,x.saldo-x.via))}`,[
+   {id:'st',label:'Situação',opts:x.compra?[['chegou','Já chegou'],['transito','A caminho']]:[['chegou','Já saiu'],['transito','Programado']]},{id:'data',label:'Data (ou previsão)',type:'date',val:HOJE},
+   T('placa','Placa'),T('mot','Motorista'),{id:'q',label:x.gado?'Cabeças':x.it.un==='kg'?'Peso líquido (kg)':`Quantidade (${x.it.un})`},T('nf',x.gado?'Nota fiscal ou GTA':'Nota fiscal'),
+   ...(x.compra&&!x.gado?[{id:'frete',label:'Frete pago à parte (R$)',zero:1,val:0,full:1}]:[]),T('obs','Observações',{full:1})],
+   o=>{if(o.st==='chegou'&&o.data>HOJE)return 'Carga que já chegou não pode ter data futura. Escolha "A caminho" para lançar a previsão.';
+     const c={id:uid(),neg:g.id,...o,placa:o.placa.toUpperCase()};if(x.gado){c.q=Math.round(c.q);if(c.q<1)return 'Informe pelo menos 1 cabeça.'}
+     if(loteNovo&&c.st==='chegou'){c.st='transito';S.cargas.push(c);setTimeout(()=>ACT.chegou({id:c.id}),60);return} // gado que chegou: a próxima folha cria o lote
+     S.cargas.push(c);ligarCarga(c)},'Registrar')},
+ chegou(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;const g=S.negocios.find(x=>x.id===c.neg);if(!g)return;const x=negInfo(g);
+  if(x.gado&&x.compra){if(!S.baias.length)return ACT.novaBaia();if(!S.dietas.length)return ACT.novaDieta();
+   return sheet('Chegada do gado','A carga vira um lote novo, com o preço do negócio. Confira a contagem e o peso na chegada.',[
+    {id:'data',label:'Data da chegada',type:'date',val:c.data<=HOJE?c.data:HOJE},{id:'cab',label:'Cabeças que chegaram',val:c.q},{id:'pesoEnt',label:'Peso médio na chegada (kg)',val:g.peso},
+    {id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'nome',label:'Nome do lote',type:'text',full:1,val:`${g.desc||'Lote'} ${g.parte}`.slice(0,40)},
+    {id:'dieta',label:'Dieta inicial',opts:S.dietas.map(q=>[q.id,q.nome]),full:1}],
+    o=>{if(o.data>HOJE)return 'A data da chegada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';if(S.lotes.some(q=>q.id===ltId(c)))return 'Esta carga já virou lote. Atualize a tela.';
+      const l={id:ltId(c),status:'ativo',nome:o.nome,baia:o.baia,entrada:o.data,cab:Math.round(o.cab),pesoEnt:o.pesoEnt,precoCompra:g.preco,dieta:o.dieta,carga:c.id};
+      S.lotes.push(l);Object.assign(c,{st:'chegou',data:o.data,q:l.cab,peso:o.pesoEnt,lote:l.id});toast('Lote criado: '+l.nome+'.')},'Criar lote')}
+  sheet(x.compra?'Confirmar chegada':'Confirmar saída',`${x.nome} · ${g.parte}${c.placa?' · placa '+c.placa:''}`,[
+   {id:'data',label:'Data',type:'date',val:HOJE},{id:'q',label:x.gado?'Cabeças':x.it.un==='kg'?'Peso líquido (kg)':`Quantidade (${x.it.un})`,val:c.q},
+   {id:'nf',label:x.gado?'Nota fiscal ou GTA':'Nota fiscal',type:'text',opt:1,val:c.nf||''},...(x.compra&&!x.gado?[{id:'frete',label:'Frete pago à parte (R$)',zero:1,val:c.frete||0}]:[])],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';if(x.gado){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(c,o,{st:'chegou'});ligarCarga(c)},'Confirmar')},
+ excluirCarga(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;
+  sheet('Excluir esta carga?',c.lote?'O lote que entrou com ela continua cadastrado. Só o registro da carga é apagado.':c.compra?'A entrada correspondente sai do estoque e os cálculos são refeitos.':'O registro da carga é apagado.',[],
+   ()=>{S.compras=S.compras.filter(x=>x.carga!==c.id);S.cargas=S.cargas.filter(x=>x!==c)},'Excluir')},
+ encerrarNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const x=negInfo(g);
+  sheet('Encerrar este negócio?',x.saldo>0?`Ainda faltam ${x.f(x.saldo)}. Ao encerrar, esse saldo deixa de aparecer como a receber. Dá para reabrir depois.`:'Tudo foi entregue. O negócio sai da lista de abertos.',
+   x.saldo>0?[{id:'st',label:'Motivo',opts:[['encerrado','Encerrado com saldo (acerto entre as partes)'],['cancelado','Cancelado']],full:1}]:[],o=>{g.status=o.st||'encerrado'},'Encerrar')},
+ reabrirNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;g.status='aberto';save();render()},
+ excluirNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;if(cargasDe(g.id).length)return toast('Este negócio já tem carga lançada. Use "Encerrar".');
+  sheet('Excluir este negócio?','O registro é apagado. Nada muda no estoque.',[],()=>{S.negocios=S.negocios.filter(x=>x!==g);ui.neg=null},'Excluir')},
+ copiarContrato(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const txt=contrato(g);
+  const manual=()=>sheet('Pré-contrato','Selecione todo o texto e copie.',[{id:'j',label:'Texto',type:'area',val:txt,full:1,opt:1}],()=>{},'Fechar');
+  try{navigator.clipboard.writeText(txt).then(()=>{toast('Pré-contrato copiado. É só colar no WhatsApp ou no e-mail.')},manual)}catch(e){manual()}},
+ imprimirContrato(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;document.getElementById('print').textContent=contrato(g);
+  if(typeof print==='function')print();else toast('Este aparelho não imprime direto. Use "Copiar" e cole onde quiser.')},
+ // ----- silagem -----
+ novoSilo(){const it=S.insumos.filter(i=>i.un==='kg'&&i.cat==='Alimento');if(!it.length)return ACT.novoInsumo();const pad=it.find(i=>/silag/i.test(i.nome));
+  sheet('Novo silo','Trincheira, superfície ou bag. Escolha qual item do estoque fica guardado nele.',[{id:'nome',label:'Nome do silo',type:'text',full:1},
+   {id:'i',label:'Item do estoque',opts:it.map(i=>[i.id,i.nome]),val:pad?pad.id:null,full:1},{id:'cap',label:'Capacidade (t), se souber',zero:1,val:0,full:1}],o=>{S.silos.push({id:uid(),...o})})},
+ ensilar(d){const s=S.silos.find(x=>x.id===d.id);if(!s)return;
+  sheet('Registrar ensilagem',`${s.nome} · ${insumo(s.i).nome}. Entra no estoque na data informada.`,[{id:'data',label:'Data',type:'date',val:HOJE},{id:'origem',label:'Origem',opts:[['Produção própria','Produção própria'],['Compra','Compra']]},
+   {id:'qt',label:'Quantidade ensilada'},{id:'emb',label:'Unidade',opts:[['1000','Tonelada'],['1','Quilo']]},{id:'area',label:'Área colhida (ha), se souber',zero:1,val:0},
+   {id:'valor',label:'Custo total de produção ou compra (R$)'},{id:'forn',label:'Lavoura, talhão ou fornecedor',type:'text',opt:1,full:1}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';const c={id:uid(),i:s.i,origem:o.origem,q:o.qt*+o.emb,valor:o.valor,data:o.data,forn:o.forn||s.nome,silo:s.id};if(o.area)c.area=o.area;S.compras.push(c)})},
+ abrirSilo(d){const s=S.silos.find(x=>x.id===d.id);if(!s)return;sheet('Abrir '+s.nome,'A partir da abertura, o consumo de silagem passa a ser descontado deste silo.',[{id:'data',label:'Data da abertura',type:'date',val:HOJE,full:1}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';s.abertura=o.data},'Abrir silo')},
+ fecharSilo(d){const s=S.silos.find(x=>x.id===d.id);if(!s)return;sheet('Desfazer a abertura?','O silo volta a contar como fechado e inteiro.',[],()=>{delete s.abertura},'Desfazer')},
+ excluirSilo(d){const s=S.silos.find(x=>x.id===d.id);if(!s)return;if(S.compras.some(c=>c.silo===s.id))return toast('Este silo tem ensilagem lançada. Exclua as ensilagens antes.');
+  sheet('Excluir este silo?','Só o cadastro é apagado.',[],()=>{S.silos=S.silos.filter(x=>x!==s)},'Excluir')},
+ // ----- manejo -----
+ novoManejo(){sheet('Nova tarefa de manejo','Pode marcar para hoje ou para uma data futura. As pendentes aparecem no Resumo.',[{id:'tipo',label:'Tipo',opts:TIPOS_MANEJO.map(t=>[t,t])},{id:'data',label:'Marcar para',type:'date',val:HOJE},
+   {id:'lote',label:'Lote',opts:[['','Geral (todo o confinamento)'],...optLotes()],opt:1,full:1},{id:'desc',label:'O que fazer',type:'text',opt:1,full:1},{id:'resp',label:'Responsável',type:'text',opt:1,full:1}],
+   o=>{S.manejos.push({id:uid(),...o})})},
+ concluirManejo(d){const m=S.manejos.find(x=>x.id===d.id);if(!m)return;const l=m.tipo==='Pesagem'?ativos().find(x=>x.id===m.lote):null;
+  sheet('Concluir: '+m.tipo,`${loteNome(m.lote)}${m.desc?' · '+m.desc:''}`,[{id:'data',label:'Feito em',type:'date',val:HOJE,full:1},
+   ...(l?[{id:'peso',label:'Peso médio do lote (kg), se já tiver',zero:1,val:0,full:1}]:[]),{id:'obs',label:'Observação',type:'text',opt:1,full:1,val:m.obs||''}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';
+     if(l&&o.peso>0){if(o.data<=l.entrada)return 'A pesagem precisa ser depois da entrada do lote.';S.pesagens.push({id:uid(),lote:l.id,data:o.data,peso:o.peso})}
+     m.feito=o.data;m.obs=o.obs},'Concluir')},
+ reabrirManejo(d){const m=S.manejos.find(x=>x.id===d.id);if(!m)return;delete m.feito;save();render()},
  reset(){if(Y.farm)return;sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
 };
-const LIVRE=['abrir','voltar','irConta','tudo','login','convite','novaFazenda','comecar','sincronizar','trocarSenha','sair','copiarConvite','instalar','backup','simReset','copiarRel'];
-const DO_TRATADOR=['pesar','lancar','leitura','novoEvento','tratoDia','editar','excluir'],COLS_TRATADOR=['pesagens','tratos','sanidade'];
+const LIVRE=['abrir','voltar','irConta','tudo','login','convite','novaFazenda','comecar','sincronizar','trocarSenha','sair','copiarConvite','instalar','backup','simReset','copiarRel','abrirNeg','voltarNeg','tudoM','copiarContrato','imprimirContrato'];
+const DO_TRATADOR=['pesar','lancar','leitura','novoEvento','tratoDia','editar','excluir','novoManejo','concluirManejo','reabrirManejo'],COLS_TRATADOR=['pesagens','tratos','sanidade','manejos'];
 function permitido(a,d){if(LIVRE.includes(a))return true;if(soLe())return false;
   if(semCusto())return DO_TRATADOR.includes(a)&&(!d.col||COLS_TRATADOR.includes(d.col));
   if(papel()!=='dono'&&['novoConvite','removerMembro'].includes(a))return false;return true}

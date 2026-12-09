@@ -7,7 +7,8 @@ from .auth import error
 from .db import now_ms
 
 COLLECTIONS = ("cfg", "baias", "insumos", "dietas", "lotes", "pesagens", "tratos",
-               "leituras", "sanidade", "compras", "saidas", "despesas")
+               "leituras", "sanidade", "compras", "saidas", "despesas",
+               "negocios", "cargas", "silos", "manejos")
 ID_PATTERN = re.compile(r"[A-Za-z0-9_.:-]{1,64}\Z")
 MAX_DATA_BYTES = 16 * 1024
 PAGE_SIZE = 3000
@@ -15,7 +16,7 @@ MAX_INTEGER = 2**63 - 1
 # Papéis: dono e membro gravam tudo; tratador só o manejo do dia; consulta só lê.
 ROLES = ("dono", "membro", "tratador", "consulta")
 ASSIGNABLE_ROLES = ("membro", "tratador", "consulta")
-TRATADOR_COLLECTIONS = frozenset(("pesagens", "tratos", "leituras", "sanidade"))
+TRATADOR_COLLECTIONS = frozenset(("pesagens", "tratos", "leituras", "sanidade", "manejos"))
 
 
 def check_role(role, changes):
@@ -26,7 +27,7 @@ def check_role(role, changes):
         return
     if role == "consulta":
         error(403, "Seu acesso é só de consulta e não permite lançar ou alterar dados.")
-    error(403, "Seu acesso de tratador permite lançar apenas trato, leitura de cocho, pesagem e sanidade.")
+    error(403, "Seu acesso de tratador permite lançar apenas trato, leitura de cocho, pesagem, sanidade e manejo.")
 
 
 def validate_sync(body):
