@@ -169,12 +169,12 @@ let ui={lote:null};
 
 // ---------- simulador de compra ----------
 function simPadrao(){return{cab:100,pesoEnt:360,precoCompra:340,frete:0,pMilho:63,pProt:87,pSal:90,remedio:25,gmd:1.5,dias:100,precoVenda:330,rend:54,
-  cMilho:7,cProt:1.2,cSal:60,cVol:5,pVol:320,kgMilho:60,kgProt:30,kgSal:30,diaria:1.8}}
+  cMilho:7,cProt:1.2,cSal:60,cVol:5,pVol:320,uVol:'t',kgMilho:60,kgProt:30,kgSal:30,diaria:1.8}}
 function simCalc(p){
   const arrEnt=p.pesoEnt/30,compra=arrEnt*p.precoCompra,pesoFinal=p.pesoEnt+p.gmd*p.dias;
   const arrVenda=pesoFinal*p.rend/100/15,receita=arrVenda*p.precoVenda;
   const milho=p.kgMilho?p.cMilho*p.dias*p.pMilho/p.kgMilho:0,prot=p.kgProt?p.cProt*p.dias*p.pProt/p.kgProt:0;
-  const sal=p.kgSal?p.cSal/1000*p.dias*p.pSal/p.kgSal:0,vol=p.cVol*p.dias*p.pVol/1000,fixo=p.diaria*p.dias;
+  const sal=p.kgSal?p.cSal/1000*p.dias*p.pSal/p.kgSal:0,vol=p.cVol*p.dias*(p.uVol==='kg'?p.pVol:p.pVol/1000),fixo=p.diaria*p.dias;
   const custo=milho+prot+sal+vol+p.remedio+fixo+p.frete,sobra=receita-compra-custo,arrProd=arrVenda-arrEnt;
   return{arrEnt,compra,pesoFinal,arrVenda,receita,milho,prot,sal,vol,fixo,custo,sobra,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
     equil:arrVenda>0?(compra+custo)/arrVenda:NaN,compraMax:arrEnt>0?(receita-custo)/arrEnt:NaN,margem:sobra/(compra+custo)*100,meses:p.dias/30}}
@@ -185,9 +185,9 @@ function simOut(){const p=S.sim,r=simCalc(p),L=(a,b,c)=>`<div><span>${a}</span><
   <div class="card"><div class="list">
    ${L(`Compra: ${n(r.arrEnt,1)} @ a ${rs(p.precoCompra)}`,rs(r.compra))}
    ${L(`Milho: ${n(p.cMilho*p.dias/(p.kgMilho||1),1)} sacas`,rs(r.milho))}
-   ${L(`Proteinado: ${n(p.cProt*p.dias/(p.kgProt||1),1)} sacos`,rs(r.prot))}
+   ${L(`Proteinado: ${n(p.cProt*p.dias/(p.kgProt||1),1)} sacos de ${n(p.kgProt)} kg`,rs(r.prot))}
    ${L(`Sal mineral: ${n(p.cSal/1000*p.dias,1)} kg`,rs(r.sal))}
-   ${L(`Volumoso: ${n(p.cVol*p.dias/1000,2)} t`,rs(r.vol))}
+   ${L(`Silagem: ${n(p.cVol*p.dias/1000,2)} t`,rs(r.vol))}
    ${L('Remédios e vacinas',rs(p.remedio))}
    ${L(`Custo fixo: ${n(p.dias)} dias`,rs(r.fixo))}
    ${L('Frete e comissão',rs(p.frete))}
@@ -354,14 +354,18 @@ compras(){
   <h3>Histórico de compras</h3>
   <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}${h.col?` <button class="link" data-act="excluir" data-col="${h.col}" data-id="${h.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>`},
 
-simular(){const p=S.sim,f=(k,l)=>`<label>${l}<input id="sim-${k}" data-sim="${k}" type="number" inputmode="decimal" step="any" min="0" value="${p[k]}"></label>`;
+simular(){const p=S.sim,f=(k,l)=>`<label>${l}<input id="sim-${k}" data-sim="${k}" type="number" inputmode="decimal" step="any" min="0" value="${p[k]}"></label>`,
+   sel=(k,l,o)=>`<label>${l}<select id="sim-${k}" data-simsel="${k}">${o.map(x=>`<option value="${x[0]}" ${String(p[k])===String(x[0])?'selected':''}>${x[1]}</option>`).join('')}</select></label>`;
   return `<div class="row"><h2>Simulador de compra</h2><button class="link" data-act="simReset">Voltar ao exemplo</button></div>
   <div class="sub">Troque os valores de exemplo pelos preços do dia. A conta refaz a cada número digitado.</div>
   <div class="sim-top ${simCalc(p).sobra<0?'neg':''}" id="sim-top">${simTop()}</div>
   <div class="card"><h3 style="margin:0">Boi magro</h3><div class="g2">${f('cab','Cabeças')+f('pesoEnt','Peso de entrada (kg)')+f('precoCompra','Compra (R$/@)')+f('frete','Frete e comissão (R$/cab)')}</div></div>
-  <div class="card"><h3 style="margin:0">Preço dos insumos</h3><div class="g2">${f('pMilho',`Milho (R$/saca de ${n(p.kgMilho)} kg)`)+f('pProt',`Proteinado (R$/saco de ${n(p.kgProt)} kg)`)+f('pSal',`Sal mineral (R$/saco de ${n(p.kgSal)} kg)`)+f('remedio','Remédios e vacinas (R$/cab)')}</div></div>
+  <div class="card"><h3 style="margin:0">Preço dos insumos</h3><div class="g2">${f('pMilho',`Milho (R$/saca de ${n(p.kgMilho)} kg)`)+f('pSal',`Sal mineral (R$/saco de ${n(p.kgSal)} kg)`)
+    +f('pProt','Proteinado (R$/saco)')+sel('kgProt','Tamanho do saco',[[30,'30 kg'],[40,'40 kg']])
+    +f('pVol',`Silagem (R$ por ${p.uVol==='kg'?'kg':'tonelada'})`)+sel('uVol','Silagem cotada por',[['t','Tonelada'],['kg','Quilo']])
+    +f('remedio','Remédios e vacinas (R$/cab)')}</div></div>
   <div class="card"><h3 style="margin:0">Desempenho e venda</h3><div class="g2">${f('gmd','GMD médio (kg/dia)')+f('dias','Dias de cocho')+f('precoVenda','Venda (R$/@)')+f('rend','Rendimento de carcaça (%)')}</div></div>
-  <details class="card"><summary>Consumo por cabeça e outros ajustes</summary><div class="g2">${f('cMilho','Milho (kg/cab/dia)')+f('cProt','Proteinado (kg/cab/dia)')+f('cSal','Sal mineral (g/cab/dia)')+f('cVol','Volumoso (kg/cab/dia)')+f('pVol','Volumoso (R$/t)')+f('diaria','Custo fixo (R$/cab/dia)')+f('kgMilho','Saca de milho (kg)')+f('kgProt','Saco de proteinado (kg)')+f('kgSal','Saco de sal (kg)')}</div></details>
+  <details class="card"><summary>Consumo por cabeça e outros ajustes</summary><div class="g2">${f('cMilho','Milho (kg/cab/dia)')+f('cProt','Proteinado (kg/cab/dia)')+f('cSal','Sal mineral (g/cab/dia)')+f('cVol','Silagem (kg/cab/dia)')+f('diaria','Custo fixo (R$/cab/dia)')+f('kgMilho','Saca de milho (kg)')+f('kgSal','Saco de sal (kg)')}</div></details>
   <h3>Resultado por cabeça</h3><div id="sim-out">${simOut()}</div>
   <div class="sub">Boi magro comprado a 50% de rendimento (peso ÷ 30). O simulador não mexe nos lotes nem no estoque.</div>`},
 
@@ -471,6 +475,8 @@ document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset
   const v=parseFloat(String(t.value).replace(',','.'));S.sim[t.dataset.sim]=isFinite(v)&&v>=0?v:0;save();
   const r=simCalc(S.sim),top=document.getElementById('sim-top');top.innerHTML=simTop();top.classList.toggle('neg',r.sobra<0);document.getElementById('sim-out').innerHTML=simOut()});
 document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.simsel==='kgProt'){S.sim.kgProt=+t.value;save();render()}
+  if(t.dataset.simsel==='uVol'&&t.value!==S.sim.uVol){S.sim.pVol=+(t.value==='kg'?S.sim.pVol/1000:S.sim.pVol*1000).toFixed(4);S.sim.uVol=t.value;save();render()}
   if(t.dataset.chg==='cfg'){const v=parseFloat(t.value.replace(',','.'));if(isFinite(v)&&v>0){S.cfg[t.id.slice(4)]=v;save();render()}}
   if(t.dataset.chg==='dieta'){S.lotes.find(l=>l.id===t.dataset.id).dieta=t.value;save();render()}});
 render();
