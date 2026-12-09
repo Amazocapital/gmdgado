@@ -1,0 +1,24 @@
+{
+  "name": "Controle de Confinamento",
+  "short_name": "Confinamento",
+  "description": "Controle de confinamento de gado de corte: lotes, pesagens, trato, sanidade, estoque e custos. Funciona sem internet e sincroniza com a equipe.",
+  "lang": "pt-BR",
+  "dir": "ltr",
+  "id": "./",
+  "start_url": "./",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "any",
+  "background_color": "#12241a",
+  "theme_color": "#12241a",
+  "categories": ["business", "productivity"],
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Trato de hoje", "url": "./#trato" },
+    { "name": "Lotes", "url": "./#lotes" }
+  ]
+}

@@ -2,124 +2,195 @@
 <html lang="pt-BR">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Controle de Confinamento</title>
 <meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, controle geral de estoque de alimentos, medicamentos e outros itens, com custo alocado ao lote só pelo que foi usado, registra a venda do lote, simula quanto sobra numa compra de boi magro, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<meta name="theme-color" content="#12241a">
+<meta name="api-base" content="api/">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" type="image/png" href="icons/favicon-48.png">
+<link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Confinamento">
+<meta name="format-detection" content="telephone=no">
 <style>
-/* Plano: app de curral, uma coluna de celular, números grandes em fonte condensada, barra inferior fixa. */
-:root{--bg:#eef1ec;--card:#fff;--ink:#16231c;--mute:#5d6b62;--line:#d5dbd4;--acc:#b5730f;--acc-ink:#fff;--ok:#2c7a4b;--warn:#b8860b;--bad:#b23a2e;--soft:#e3e8e1;
---disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif;color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111813;--card:#1a231d;--ink:#e8ede8;--mute:#9aa79e;--line:#2c3830;--acc:#e0a13a;--acc-ink:#1a1305;--ok:#5fbd84;--warn:#e0b548;--bad:#e8776a;--soft:#232e27;color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#111813;--card:#1a231d;--ink:#e8ede8;--mute:#9aa79e;--line:#2c3830;--acc:#e0a13a;--acc-ink:#1a1305;--ok:#5fbd84;--warn:#e0b548;--bad:#e8776a;--soft:#232e27;color-scheme:dark}
+/* Plano: caderneta de curral. Cabeçalho verde-escuro com faixa listrada, papel claro, números grandes em fonte condensada,
+   barra inferior com ícones no celular e coluna lateral no computador. Fontes locais para funcionar sem internet. */
+@font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-500.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}
+@font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}
+:root{--bg:#f2f0e9;--card:#fffefa;--ink:#16241b;--mute:#626e61;--line:#dedbcd;--acc:#b0640a;--acc-ink:#fff;--acc-soft:#f6e7cf;
+--ok:#1f7146;--ok-soft:#dcefe2;--warn:#94690a;--warn-soft:#f6ecc9;--bad:#b3372b;--bad-soft:#f7ddd8;--soft:#eae7db;
+--head:#12241a;--head-ink:#f2efe4;--shadow:0 1px 2px rgba(22,36,27,.06),0 8px 20px -12px rgba(22,36,27,.28);
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif;
+--st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1511;--card:#18211b;--ink:#e9ede6;--mute:#97a498;--line:#2a362d;--acc:#e5a23b;--acc-ink:#1b1304;--acc-soft:#3a2c12;
+--ok:#62c088;--ok-soft:#173424;--warn:#e2b84c;--warn-soft:#3a3113;--bad:#ec7b6d;--bad-soft:#40201c;--soft:#212b24;--head:#0a110d;--head-ink:#e9ede6;--shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#0e1511;--card:#18211b;--ink:#e9ede6;--mute:#97a498;--line:#2a362d;--acc:#e5a23b;--acc-ink:#1b1304;--acc-soft:#3a2c12;
+--ok:#62c088;--ok-soft:#173424;--warn:#e2b84c;--warn-soft:#3a3113;--bad:#ec7b6d;--bad-soft:#40201c;--soft:#212b24;--head:#0a110d;--head-ink:#e9ede6;--shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
-body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);display:flex;flex-direction:column}
+html{-webkit-text-size-adjust:100%}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);display:flex;flex-direction:column;height:100dvh;overscroll-behavior:none;-webkit-tap-highlight-color:transparent}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+.i{width:22px;height:22px;fill:none;stroke:currentColor;stroke-width:1.9;stroke-linecap:round;stroke-linejoin:round;flex:none}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 </style>
 </head>
 <body>
 
 <style>
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--ink);color:var(--bg)}
-header h1{font:600 22px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;margin:0}
-header small{font-size:12px;opacity:.75;display:block;margin-top:3px}
-.badge{font-size:12px;border:1px solid currentColor;border-radius:99px;padding:3px 9px;opacity:.85;white-space:nowrap}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 13px calc(16px + var(--sl));background:var(--head);color:var(--head-ink);position:relative;flex:none}
+header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:repeating-linear-gradient(135deg,#e5a23b 0 10px,transparent 10px 20px)}
+.brand{display:flex;align-items:center;gap:10px;min-width:0}
+.brand img{width:36px;height:36px;border-radius:9px;flex:none}
+header h1{font:700 22px/1 var(--disp);letter-spacing:.05em;text-transform:uppercase;margin:0}
+header small{font-size:12px;opacity:.72;display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.chip{display:inline-flex;align-items:center;gap:7px;font:600 12px/1 var(--body);border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:inherit;border-radius:99px;padding:0 12px;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}
+.chip i{width:9px;height:9px;border-radius:50%;background:#8d998f;flex:none}
+.chip[data-st="ok"] i{background:#62c088}.chip[data-st="pend"] i,.chip[data-st="sync"] i{background:#e5a23b}.chip[data-st="err"] i{background:#ec7b6d}
+.chip[data-st="local"] i{background:none;border:2px solid #8d998f}
+.chip[data-st="sync"] i{animation:pulso 1s ease-in-out infinite}
+@keyframes pulso{50%{opacity:.25;transform:scale(.7)}}
 </style>
 <header>
-  <div><h1>Confinamento</h1><small id="hoje"></small></div>
-  <span class="badge" title="Os lançamentos ficam gravados neste navegador">Dados de exemplo · salvo neste aparelho</span>
+  <div class="brand"><img src="icons/icon-192.png" alt="" width="36" height="36"><div><h1>Confinamento</h1><small id="hoje"></small></div></div>
+  <button class="chip" id="chip" data-st="local" data-act="irConta" title="Conta e sincronização"><i></i><span>Só neste aparelho</span></button>
 </header>
 
 <style>
-main{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
-.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
-h2{font:600 24px/1.1 var(--disp);letter-spacing:.02em;margin:4px 0 0;text-wrap:balance}
-h3{font:600 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:6px 0 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+main{flex:1;min-height:0;overflow-y:auto;padding:16px calc(16px + var(--sr)) 24px calc(16px + var(--sl));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.wrap.in>*{animation:sobe .28s ease-out both}
+.wrap.in>*:nth-child(2){animation-delay:.03s}.wrap.in>*:nth-child(3){animation-delay:.06s}.wrap.in>*:nth-child(4){animation-delay:.09s}.wrap.in>*:nth-child(n+5){animation-delay:.12s}
+@keyframes sobe{from{opacity:0;transform:translateY(8px)}}
+h2{font:700 27px/1.1 var(--disp);letter-spacing:.01em;margin:4px 0 0;text-wrap:balance}
+h3{font:600 12px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
 .tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
 @media(min-width:560px){.tiles{grid-template-columns:repeat(4,1fr)}}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
-.tile b{display:block;font:700 30px/1 var(--disp);font-variant-numeric:tabular-nums}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 13px 12px;box-shadow:var(--shadow);position:relative;overflow:hidden}
+.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
+.tile b{display:block;font:700 33px/1 var(--disp);font-variant-numeric:tabular-nums}
 .tile span{font-size:13px;color:var(--mute)}
+.card .tiles label{min-width:0}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
-.kv div{background:var(--soft);border-radius:8px;padding:8px}
-.kv b{display:block;font:600 20px/1.1 var(--disp);font-variant-numeric:tabular-nums}
-.kv span{font-size:12px;color:var(--mute)}
-.name{font:600 19px/1.1 var(--disp)}
+.kv div{background:var(--soft);border-radius:10px;padding:9px 9px 8px;min-width:0}
+.kv b{display:block;font:600 21px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.kv span{font-size:12px;line-height:1.25;display:block;color:var(--mute)}
+.name{font:600 20px/1.1 var(--disp)}
 .sub{font-size:13px;color:var(--mute)}
-.pill{font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--soft);white-space:nowrap}
-.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
-.alert{border-left:4px solid var(--warn);background:var(--card);border-radius:6px;padding:9px 12px;font-size:14px}
-.alert.bad{border-color:var(--bad)}
+.pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:3px 10px;background:var(--soft);white-space:nowrap}
+.pill.ok{color:var(--ok);background:var(--ok-soft)}.pill.warn{color:var(--warn);background:var(--warn-soft)}.pill.bad{color:var(--bad);background:var(--bad-soft)}
+.alert{display:block;border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 12px;font-size:14px;color:inherit;text-decoration:none}
+.alert.bad{border-color:var(--bad);background:var(--bad-soft)}
+.alert.info{border-color:var(--acc);background:var(--acc-soft)}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;display:flex}
-.bar i{display:block;height:100%;background:var(--acc)}
+.bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
 .bar i.a{background:var(--acc)}.bar i.b{background:var(--ok)}.bar i.c{background:var(--mute)}
-.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;min-height:44px}
-.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
-.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
-.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:6px 0}
+.bar i.a,.bar i.b,.bar i.c{border-radius:0}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:10px;padding:10px 14px;font-weight:600;cursor:pointer;min-height:46px;transition:transform .08s,filter .15s}
+.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.55;cursor:default}
+.btn.pri,a.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink);box-shadow:0 6px 14px -8px var(--acc)}
+.btn.sm{min-height:38px;padding:6px 12px;font-size:14px}
+.btn.bad{color:var(--bad)}
+.acts{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.acts .btn{padding:10px;line-height:1.2}
+@media(min-width:560px){.acts{grid-template-columns:repeat(3,1fr)}}
+.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:6px 0;min-height:32px}
 textarea{font-size:13px;resize:vertical}
-input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+input,select,textarea{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-height:46px;width:100%;font-size:16px}
+input:focus,select:focus,textarea:focus{border-color:var(--acc);outline:0;box-shadow:0 0 0 3px var(--acc-soft)}
 label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
 .chips{display:flex;gap:6px}
-.chips button{flex:1;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;font:600 17px var(--disp);cursor:pointer}
+.chips button{flex:1;min-height:46px;border:1px solid var(--line);background:var(--card);border-radius:10px;font:600 19px var(--disp);cursor:pointer}
 .chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .list{display:flex;flex-direction:column}
-.list>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.list>div{display:flex;justify-content:space-between;gap:10px;padding:9px 0;border-top:1px solid var(--line);font-size:14px}
 .list>div:first-child{border-top:0}
 .num{font-variant-numeric:tabular-nums;white-space:nowrap}
 .legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
 .legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
 .pos{color:var(--ok)}.neg{color:var(--bad)}
 svg.spark{width:100%;height:90px;display:block}
-a.btn{text-decoration:none;display:inline-flex;align-items:center;justify-content:center}
+a.btn{text-decoration:none;color:inherit;display:inline-flex;align-items:center;justify-content:center;gap:8px}
 .g2{display:grid;grid-template-columns:1fr 1fr;gap:10px}
-.sim-top{position:sticky;top:0;z-index:2;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:10px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end;box-shadow:0 4px 12px rgba(0,0,0,.12)}
+.sim-top{position:sticky;top:-8px;z-index:2;background:var(--card);border:1px solid var(--line);border-left:6px solid var(--ok);border-radius:14px;padding:10px 14px;display:flex;justify-content:space-between;gap:12px;align-items:flex-end;box-shadow:0 6px 16px -6px rgba(0,0,0,.25)}
 .sim-top.neg{border-left-color:var(--bad)}
 .sim-top b{display:block;font:700 32px/1 var(--disp);font-variant-numeric:tabular-nums}
 .sim-top span{font-size:12px;color:var(--mute)}
 details.card{display:block}details.card summary{cursor:pointer;font-weight:600;min-height:28px}details.card .g2{margin-top:12px}
+.menu{display:flex;flex-direction:column;gap:10px}
+.menu a{display:flex;align-items:center;gap:14px;padding:13px 14px;background:var(--card);border:1px solid var(--line);border-radius:14px;text-decoration:none;color:inherit;box-shadow:var(--shadow)}
+.menu .ic{width:46px;height:46px;border-radius:12px;background:var(--acc-soft);color:var(--acc);display:grid;place-items:center;flex:none}
+.menu b{display:block;font:600 20px/1.1 var(--disp)}
+.menu a>span:nth-child(2){flex:1;min-width:0}
+.menu .seta{color:var(--mute);font-size:22px}
+body.sc .cst{display:none!important}
+body.ro [data-act="excluir"],body.ro [data-act="editar"],body.ro [data-act="excluirParcial"]{display:none!important}
+.links{white-space:nowrap}
+.code{font:700 30px/1 var(--disp);letter-spacing:.18em;font-variant-numeric:tabular-nums;user-select:all}
 </style>
 <main><div class="wrap" id="view"></div></main>
 
 <style>
-nav{display:flex;overflow-x:auto;background:var(--card);border-top:1px solid var(--line)}
-nav a{flex:1 0 auto;padding:10px 9px 12px;text-align:center;text-decoration:none;color:var(--mute);font:600 12px var(--body);border-top:3px solid transparent}
-nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--acc)}
+nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding:5px calc(6px + var(--sr)) calc(5px + var(--sb)) calc(6px + var(--sl));flex:none}
+nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;text-decoration:none;color:var(--mute);font:600 11px/1.2 var(--body);border-radius:12px;min-width:0}
+nav .ic{display:grid;place-items:center;width:56px;height:30px;border-radius:99px;transition:background .2s,color .2s}
+nav a[aria-current="page"]{color:var(--ink)}
+nav a[aria-current="page"] .ic{background:var(--acc-soft);color:var(--acc)}
+@media(min-width:900px){
+ body{display:grid;grid-template:"h h" auto "n m" 1fr/212px 1fr}
+ header{grid-area:h}main{grid-area:m;padding-top:24px}
+ nav{grid-area:n;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--line);padding:16px 10px}
+ nav a{flex:0 0 auto;flex-direction:row;gap:10px;font-size:15px;padding:6px 8px}
+ nav .ic{width:42px;height:34px}
+}
 </style>
-<nav aria-label="Seções">
-  <a href="#resumo">Resumo</a><a href="#lotes">Lotes</a><a href="#trato">Trato</a><a href="#sanidade">Sanidade</a><a href="#compras">Estoque</a><a href="#custos">Custos</a><a href="#simular">Simular</a>
-</nav>
+<nav aria-label="Seções" id="nav"></nav>
 
 <style>
-#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet{position:fixed;inset:0;background:rgba(8,14,10,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
 #sheet.on{display:flex}
-#sheet form{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:14px 14px 0 0;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+#sheet form{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:10px calc(16px + var(--sr)) calc(18px + var(--sb)) calc(16px + var(--sl));display:flex;flex-direction:column;gap:12px;animation:folha .22s ease-out;overscroll-behavior:contain}
+#sheet form::before{content:"";align-self:center;width:44px;height:5px;border-radius:99px;background:var(--line);flex:none}
+@keyframes folha{from{transform:translateY(40px);opacity:.4}}
 #sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#sheet .grid label{min-width:0}
 #sheet .err{color:var(--bad);font-size:14px;min-height:1em}
+#sheet .row{flex-wrap:nowrap}#sheet .row .btn{flex:1}
+@media(min-width:640px){#sheet{align-items:center}#sheet form{border-radius:20px;padding-bottom:18px}#sheet form::before{display:none}}
+#toast{position:fixed;left:50%;bottom:calc(88px + var(--sb));transform:translate(-50%,16px);opacity:0;pointer-events:none;background:var(--ink);color:var(--bg);padding:11px 18px;border-radius:99px;font-size:14px;font-weight:600;transition:opacity .25s,transform .25s;z-index:9;max-width:calc(100vw - 32px);text-align:center;box-shadow:0 8px 24px -8px rgba(0,0,0,.5)}
+#toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
 <div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
   <form id="sheet-f" novalidate>
     <h2 id="sheet-t"></h2><p class="sub" id="sheet-d" style="margin:0"></p>
-    <div class="grid" id="sheet-g"></div><div class="err" id="sheet-e"></div>
+    <div class="grid" id="sheet-g"></div><div class="err" id="sheet-e" role="alert"></div>
     <div class="row"><button type="button" class="btn" id="sheet-x">Cancelar</button><button class="btn pri" id="sheet-ok">Salvar</button></div>
   </form>
 </div>
+<div id="toast" role="status" aria-live="polite"></div>
 
 <script>
 // ---------- datas e formato ----------
 const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
-const HOJE=iso(new Date());
+let HOJE=iso(new Date());
 const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
 const diff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
 const n=(v,d=0)=>isFinite(v)?v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
 const rs=(v,d=0)=>isFinite(v)?'R$ '+n(v,d):'–';
 const dm=s=>s.slice(8)+'/'+s.slice(5,7);
 const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
-const uid=()=>Math.random().toString(36).slice(2,9);
+// id longo: vários aparelhos criam registros ao mesmo tempo e os ids não podem coincidir
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,8);
 
 // ---------- dados ----------
 const KEY='confinamento-v1';
@@ -159,6 +230,9 @@ function exemplo(){
   S.sanidade.push({id:uid(),lote:'l2',data:addD(HOJE,-20),tipo:'Tratamento',produto:'Casco: curativo',cab:2,custo:74});
   return S;
 }
+// confinamento novo: cadastros padrão (baias, itens e dietas), sem lotes nem lançamentos. Os ids fixos fazem dois aparelhos chegarem ao mesmo resultado.
+function base(){const E=exemplo();return{cfg:E.cfg,baias:E.baias,insumos:E.insumos,dietas:E.dietas,compras:[],saidas:[],despesas:[],lotes:[],pesagens:[],tratos:[],leituras:[],sanidade:[]}}
+const vazio=()=>({...base(),baias:[],insumos:[],dietas:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
 if(!S||!S.lotes)S=exemplo();
@@ -168,10 +242,91 @@ function migrar(S){
     S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
   ['baias','pesagens','tratos','leituras','sanidade','compras','despesas','saidas'].forEach(k=>{if(!Array.isArray(S[k]))S[k]=[]});
   S.insumos.forEach(i=>{i.cat??='Alimento';i.un??='kg'});S.compras.forEach(c=>{if(c.q==null)c.q=(c.t||0)*1000});
+  S.leituras.forEach(x=>{x.id??=x.lote+'_'+x.data}); // todo registro precisa de id para sincronizar
   S.cfg.diasAlvo??=100;S.cfg.pesoAlvo??=540;S.sim={...simPadrao(),...(S.sim||{})};return S}
 S=migrar(S);
-const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
 let ui={lote:null};
+
+// ---------- sincronização (offline primeiro) ----------
+// O aparelho sempre grava em S (localStorage) e trabalha sem internet. Com conta, cada registro alterado entra na fila Y.out
+// (chave "coleção/id" -> hora da alteração) e sobe para o servidor quando há conexão; o que os outros lançaram desce na mesma chamada.
+// Conflito: vale a alteração mais recente de cada registro. S.sim (simulador) fica só no aparelho.
+const SKEY='confinamento-sync',COLS=['baias','insumos','dietas','lotes','pesagens','tratos','leituras','sanidade','compras','saidas','despesas'];
+const API=(document.querySelector('meta[name="api-base"]')||{}).content||'api/';
+const Y0=()=>({token:null,user:null,farm:null,rev:0,out:{},by:{},ok:0,me:null,novo:false});
+let Y;try{Y=JSON.parse(localStorage.getItem(SKEY))}catch(e){}
+Y={...Y0(),...(Y||{})};
+const saveY=()=>{try{localStorage.setItem(SKEY,JSON.stringify(Y))}catch(e){}};
+const gravar=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){toast('A memória deste aparelho está cheia. O último lançamento pode não ter sido guardado.')}};
+function snap(){const m={};COLS.forEach(c=>S[c].forEach(r=>{if(r&&r.id!=null)m[c+'/'+r.id]=JSON.stringify(r)}));m['cfg/cfg']=JSON.stringify(S.cfg);return m}
+let SH=snap(),ocup=false,rede=false,falha='',tmr=null,pendR=false;
+const pend=()=>Object.keys(Y.out).length;
+// grava e, se houver conta, compara com a última foto (SH) para descobrir o que mudou, sem cada tela precisar avisar
+function save(){
+  if(Y.farm&&!Y.novo){const N=snap(),t=Date.now();let ch=0;
+    for(const k in N)if(N[k]!==SH[k]){Y.out[k]=t;ch=1}
+    for(const k in SH)if(!(k in N)){Y.out[k]=t;ch=1}
+    SH=N;if(ch){saveY();agendar(1200)}}
+  gravar();chip()}
+const reg=(col,id)=>col==='cfg'?S.cfg:(S[col].find(r=>String(r.id)===id)||null);
+async function api(p,body){const h={};if(body)h['Content-Type']='application/json';if(Y.token)h.Authorization='Bearer '+Y.token;
+  let r;try{r=await fetch(API+p,{method:body?'POST':'GET',headers:h,body:body?JSON.stringify(body):undefined,cache:'no-store'})}catch(e){throw{rede:1,msg:'Sem conexão com o servidor. Confira a internet e tente de novo.'}}
+  let j=null;try{j=await r.json()}catch(e){}
+  if(!r.ok)throw{status:r.status,api:!!(j&&j.erro),msg:(j&&j.erro)||([404,405,501].includes(r.status)?'O servidor de sincronização não está disponível neste endereço.':`Erro ${r.status} no servidor.`)};
+  if(!j)throw{status:r.status,msg:'Resposta inesperada do servidor.'};return j}
+// aplica o que veio do servidor; uma alteração local mais nova e ainda não enviada continua valendo
+function aplicar(ch){let mud=0;for(const c of ch){if(c.col!=='cfg'&&!COLS.includes(c.col))continue;const k=c.col+'/'+c.id;
+    if(Y.out[k]!=null){if(Y.out[k]>=c.ts)continue;delete Y.out[k]}
+    if(c.col==='cfg'){if(c.data){S.cfg={...S.cfg,...c.data};SH[k]=JSON.stringify(S.cfg)}}
+    else{const a=S[c.col],i=a.findIndex(r=>String(r.id)===c.id);
+      if(c.data==null){if(i>=0)a.splice(i,1);delete SH[k];delete Y.by[k]}
+      else{if(c.data.id==null)c.data.id=c.id;if(i>=0)a[i]=c.data;else a.push(c.data);SH[k]=JSON.stringify(c.data);if(c.by)Y.by[k]=c.by}}
+    mud=1}return mud}
+function agendar(ms){clearTimeout(tmr);tmr=setTimeout(sync,ms)}
+async function sync(manual){
+  if(!Y.token||Y.novo||ocup)return;if(!navigator.onLine){chip();if(manual===true)toast('Sem internet. Os lançamentos sobem quando a conexão voltar.');return}
+  ocup=true;chip();let mud=0,erro=null;
+  try{for(let v=0;v<40;v++){
+      const keys=Object.keys(Y.out).slice(0,1500),sent={};
+      const changes=keys.map(k=>{sent[k]=Y.out[k];const i=k.indexOf('/'),col=k.slice(0,i),id=k.slice(i+1);return{col,id,data:reg(col,id),ts:Y.out[k]}});
+      const r=await api('sync',{since:Y.rev,changes});
+      keys.forEach(k=>{if(Y.out[k]===sent[k])delete Y.out[k]}); // se mudou de novo durante o envio, fica na fila
+      if(aplicar(r.changes||[])){mud=1;gravar()}
+      if(r.papel&&Y.user&&r.papel!==Y.user.papel){Y.user.papel=r.papel;mud=1}
+      Y.rev=r.rev;Y.ok=Date.now();saveY();
+      if(!r.more&&!pend())break}
+  }catch(e){erro=e;if(e.status===401){Y.token=null;saveY();toast('Sua sessão foi encerrada. Entre de novo para sincronizar.')}
+    else if(e.status===403&&e.api){try{localStorage.setItem('confinamento-antes-de-entrar',JSON.stringify(S))}catch(z){} // o acesso mudou: o que estava na fila não pode subir; volta a mostrar o que está no servidor
+      const sim=S.sim;S=migrar(vazio());S.sim=sim;SH=snap();Y.out={};Y.rev=0;gravar();saveY();mud=1;toast(e.msg);carregarMe();agendar(300)}
+    else if(manual===true)toast(e.msg)}
+  ocup=false;rede=!!(erro&&erro.rede);falha=erro&&!erro.rede&&erro.status!==401&&erro.status!==403?erro.msg:'';chip();
+  if(!erro&&manual===true)toast('Tudo sincronizado.');
+  if(mud||rota()==='conta')renderSeguro()}
+function chip(){const el=document.getElementById('chip'),p=pend();let st,tx;
+  if(!Y.farm){st='local';tx='Só neste aparelho'}
+  else if(!Y.token){st='err';tx='Entrar de novo'}
+  else if(Y.novo){st='pend';tx='Falta escolher'}
+  else if(ocup){st='sync';tx='Sincronizando'}
+  else if(!navigator.onLine||rede){st='off';tx=p?`Offline · ${p} a enviar`:'Offline'}
+  else if(falha){st='err';tx='Falha ao sincronizar'}
+  else if(p){st='pend';tx=`${p} a enviar`}
+  else{st='ok';tx='Sincronizado'}
+  el.dataset.st=st;el.lastElementChild.textContent=tx}
+const aparelho=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computador';
+// depois de entrar ou criar o acesso: decide o que este aparelho passa a mostrar
+async function entrar(r){
+  if(Y.farm&&Y.farm.id===r.farm.id&&!Y.novo){Y.token=r.token;Y.user=r.user;Y.farm=r.farm;saveY();toast('Bem-vindo de volta, '+r.user.nome+'.');agendar(50);return}
+  const antes=Y;Y={...Y0(),token:r.token,user:r.user,farm:r.farm};let ch=[],rev=0;
+  try{for(let v=0;v<200;v++){const x=await api('sync',{since:rev,changes:[]});ch=ch.concat(x.changes||[]);rev=x.rev;if(!x.more)break}}catch(e){Y=antes;throw e}
+  if(!ch.length){Y.novo=true;saveY();return} // confinamento ainda vazio: a tela Conta pergunta como começar
+  try{localStorage.setItem('confinamento-antes-de-entrar',JSON.stringify(S))}catch(e){} // cópia do que havia no aparelho, por segurança
+  const sim=S.sim;S=migrar(vazio());S.sim=sim;SH={};aplicar(ch);S=migrar(S);SH=snap();Y.rev=rev;Y.ok=Date.now();gravar();saveY();toast('Dados do confinamento carregados.')}
+function comecar(modo){if(!Y.novo)return;
+  if(modo==='limpo'){try{localStorage.setItem('confinamento-antes-de-entrar',JSON.stringify(S))}catch(e){}const sim=S.sim;S=migrar(base());S.sim=sim}
+  SH=snap();const t=Date.now();for(const k in SH)Y.out[k]=t;Y.novo=false;gravar();saveY();agendar(50)}
+async function carregarMe(){if(!Y.token||!navigator.onLine)return;try{Y.me=await api('me');Y.me.em=Date.now();if(Y.me.user)Y.user=Y.me.user;if(Y.me.farm)Y.farm=Y.me.farm;saveY();if(rota()==='conta')renderSeguro()}catch(e){if(e.status===401){Y.token=null;saveY();chip();renderSeguro()}}}
+const por=(col,id)=>{const b=Y.by[col+'/'+id];return b&&(!Y.user||b!==Y.user.nome)?' · por '+esc(b):''};
+let tToast=null;function toast(m){const el=document.getElementById('toast');el.textContent=m;el.classList.add('on');clearTimeout(tToast);tToast=setTimeout(()=>el.classList.remove('on'),3800)}
 
 // ---------- simulador de compra ----------
 function simPadrao(){return{cab:100,pesoEnt:360,precoCompra:340,frete:0,pMilho:63,pProt:87,pSal:90,remedio:25,gmd:1.5,dias:100,precoVenda:330,rend:54,
@@ -222,10 +377,12 @@ function estoque(){const de=addD(HOJE,-7);return S.insumos.map(i=>{
   const kg=comp-cons,dia=c7/7,cm=custoMedio(S,i.id);return{i,comp,cons,kg,dia,dias:dia>0?kg/dia:Infinity,cm,valor:kg*cm}})}
 const cabDias=l=>l.cab*Math.max(1,diff(l.entrada,l.status==='ativo'?HOJE:(l.saida||HOJE)));
 const ativos=()=>S.lotes.filter(l=>l.status==='ativo');
+const cabMedio=(l,cab,fim)=>{const dias=Math.max(1,diff(l.entrada,fim));return cab+(l.parciais||[]).reduce((a,x)=>a+x.cab*Math.min(1,Math.max(1,diff(l.entrada,x.data))/dias),0)};
 function stats(l){
   const fim=l.status==='ativo'?HOJE:(l.saida||HOJE),v=l.venda;
   const mortes=S.sanidade.filter(e=>e.lote===l.id&&e.tipo==='Morte').reduce((a,e)=>a+e.cab,0);
-  const cab=l.cab-mortes, dias=Math.max(1,diff(l.entrada,fim));
+  const vp=l.parciais||[],cabVp=vp.reduce((a,x)=>a+x.cab,0);
+  const cab=l.cab-mortes-cabVp, dias=Math.max(1,diff(l.entrada,fim));
   const pes=S.pesagens.filter(p=>p.lote===l.id).sort((a,b)=>a.data<b.data?-1:1);
   const ult=pes.length?pes[pes.length-1]:{data:l.entrada,peso:l.pesoEnt};
   const dPes=diff(l.entrada,ult.data);
@@ -234,21 +391,23 @@ function stats(l){
   const tr=S.tratos.filter(t=>t.lote===l.id);
   let alim=0,msTot=0;const dset=new Set();
   tr.forEach(t=>{const d=dieta(t.dieta);alim+=t.kg*d.custo;msTot+=t.kg*d.ms/100;dset.add(t.data)});
-  const cms=dset.size?msTot/(cab*dset.size):0, pv=cms/((l.pesoEnt+pesoAtual)/2)*100;
+  const cms=dset.size?msTot/(cabMedio(l,cab,fim)*dset.size):0, pv=cms/((l.pesoEnt+pesoAtual)/2)*100;
   const san=S.sanidade.filter(e=>e.lote===l.id).reduce((a,e)=>a+e.custo,0);
-  const oper=S.cfg.diaria*cab*dias;
+  const cabMed=cabMedio(l,cab,fim); // média de cabeças no período: quem saiu antes conta só até a saída
+  const oper=S.cfg.diaria*cabMed*dias;
   const semLote=S.saidas.filter(x=>!S.lotes.some(y=>y.id===x.lote)).reduce((a,x)=>a+x.q*custoMedio(S,x.i),0);
   const ger=(S.despesas.reduce((a,d)=>a+d.valor,0)+semLote)*cabDias(l)/S.lotes.reduce((a,x)=>a+cabDias(x),0);
   const dir=S.saidas.filter(x=>x.lote===l.id).reduce((a,x)=>a+x.q*custoMedio(S,x.i),0);
   const rendAtual=v?v.rend:50+(S.cfg.rend-50)*Math.min(1,dias/S.cfg.diasAlvo);
   const arrEnt=l.pesoEnt*.5/15, arrAtual=pesoAtual*rendAtual/100/15;
   const diasAbate=Math.max(0,Math.ceil((S.cfg.pesoAlvo-pesoAtual)/Math.max(.1,gmdUso)));
-  const arrProd=(arrAtual-arrEnt)*cab, custo=alim+san+oper+ger+dir;
-  const compra=arrEnt*l.precoCompra*l.cab, receita=v?arrAtual*v.preco*v.cab:arrAtual*S.cfg.precoVenda*cab;
+  const arrVp=vp.reduce((a,x)=>a+x.cab*(x.peso*x.rend/100/15-arrEnt),0),recVp=vp.reduce((a,x)=>a+x.cab*x.peso*x.rend/100/15*x.preco,0);
+  const arrProd=(arrAtual-arrEnt)*cab+arrVp, custo=alim+san+oper+ger+dir;
+  const compra=arrEnt*l.precoCompra*l.cab, receita=(v?arrAtual*v.preco*v.cab:arrAtual*S.cfg.precoVenda*cab)+recVp;
   const d=dieta(l.dieta);
   const previsto=cab*pesoAtual*S.cfg.alvoMS/100/(d.ms/100);
   const hojeKg=tr.filter(t=>t.data===HOJE).reduce((a,t)=>a+t.kg,0);
-  return {cab,mortes,dias,pes,ult,gmd,pesoAtual,alim,san,oper,ger,dir,custo,cms,pv,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
+  return {cab,cabVp,cabRes:cab+cabVp,recVp,mortes,dias,pes,ult,gmd,pesoAtual,alim,san,oper,ger,dir,custo,cms,pv,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
     compra,receita,margem:receita-compra-custo,previsto,hojeKg,semPesar:diff(ult.data,fim),estimado:!v&&diff(ult.data,fim)>0,vendido:!!v,rendAtual,diasAbate,dataAbate:addD(HOJE,diasAbate)};
 }
 function alertas(){
@@ -266,10 +425,29 @@ function alertas(){
 }
 
 // ---------- telas ----------
+// ---------- papéis: sem conta tudo é liberado; o servidor também confere ----------
+const papel=()=>Y.farm&&Y.user?Y.user.papel:'dono';
+const semCusto=()=>papel()==='tratador',soLe=()=>papel()==='consulta';
+const PAPEIS={dono:'Dono',membro:'Lança e vê tudo',tratador:'Tratador (sem ver custos)',consulta:'Só consulta'};
+const df=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
+function tratoDias(l){const m={};S.tratos.forEach(t=>{if(t.lote===l.id)(m[t.data]??=[]).push(t)});
+  return Object.keys(m).sort().reverse().map(d=>({d,ts:m[d],kg:m[d].reduce((a,t)=>a+t.kg,0),ms:m[d].reduce((a,t)=>a+t.kg*dieta(t.dieta).ms/100,0),le:S.leituras.find(x=>x.lote===l.id&&x.data===d)}))}
+// linhas [rótulo, valor, é dinheiro] do relatório do lote; serve para a tela e para copiar como texto
+function relatorio(l){const s=stats(l),ganho=s.pesoAtual-l.pesoEnt,vend=s.cabVp+(l.venda?l.venda.cab:0),inv=s.compra+s.custo;
+  return [['Lote',esc(l.nome)+' · '+esc(baia(l.baia).nome)],['Período',`${df(l.entrada)} a ${df(l.status==='ativo'?HOJE:(l.saida||HOJE))} · ${s.dias} dias de cocho`],
+   ['Cabeças',`${l.cab} entraram · ${s.mortes} morte${s.mortes===1?'':'s'} · ${vend} vendida${vend===1?'':'s'}${s.vendido?'':' · '+s.cab+' no cocho'}`],
+   ['Peso médio',`${n(l.pesoEnt)} kg na entrada · ${n(s.pesoAtual)} kg ${s.vendido?'na venda':s.estimado?'hoje (estimado)':'na última pesagem'}`],
+   ['GMD',s.gmd==null?'sem pesagem':n(s.gmd,2)+' kg/dia'],['Consumo',`${n(s.cms,1)} kg de MS por cab/dia · ${n(s.pv,2)}% do PV`],
+   ['Conversão alimentar',ganho>0&&s.cms>0?n(s.cms*s.dias/ganho,1)+' kg de MS por kg de ganho':'–'],
+   ['Arrobas produzidas',`${n(s.arrProd)} @ · ${n(s.arrProd/s.cabRes,2)} @ por cab`],['Rendimento de carcaça',n(s.rendAtual,1)+'%'],
+   ['Compra do gado',rs(s.compra),1],['Alimentação (trato)',rs(s.alim),1],['Fornecido direto do estoque',rs(s.dir),1],['Sanidade',rs(s.san),1],['Custo fixo',rs(s.oper),1],['Despesas gerais e perdas rateadas',rs(s.ger),1],
+   ['Custo total no confinamento',rs(s.custo),1],['Custo da @ produzida',rs(s.custoArr,2),1],[s.vendido?'Receita das vendas':'Receita se vendesse hoje',rs(s.receita),1],
+   [s.vendido?'Resultado realizado':'Margem estimada',`${rs(s.margem)} · ${rs(s.margem/s.cabRes)} por cab`,1],['Retorno sobre o investido',inv>0?`${n(s.margem/inv*100,1)}% em ${s.dias} dias`:'–',1]]}
+const ed=(col,id)=>`<span class="links"><button class="link" data-act="editar" data-col="${col}" data-id="${id}">editar</button> · <button class="link" data-act="excluir" data-col="${col}" data-id="${id}">excluir</button></span>`;
 const pillGmd=g=>g==null?'<span class="pill">sem pesagem</span>':`<span class="pill ${g>=1.5?'ok':g>=1.2?'warn':'bad'}">GMD ${n(g,2)} kg</span>`;
 function loteCard(l){const s=stats(l),b=baia(l.baia);
   return `<div class="card"><div class="row"><div><div class="name">${esc(l.nome)}</div><div class="sub">${esc(b.nome)} · ${s.cab} cab · ${s.dias} dias de cocho</div></div>${pillGmd(s.gmd)}</div>
-  <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+  <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div class="cst"><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
   ${l.status==='ativo'?`<div class="sub">${s.diasAbate>0?`Abate previsto para ${dm(s.dataAbate)}, em ${s.diasAbate} dias, ao chegar a ${n(S.cfg.pesoAlvo)} kg.`:`Já atingiu o peso de abate de ${n(S.cfg.pesoAlvo)} kg.`}</div>`:''}
   <button class="link" data-act="abrir" data-id="${l.id}" style="align-self:flex-start">Abrir lote</button></div>`}
 
@@ -279,19 +457,22 @@ resumo(){
   const comG=st.filter(s=>s.gmd!=null),gm=comG.reduce((a,s)=>a+s.gmd*s.cab,0)/comG.reduce((a,s)=>a+s.cab,0);
   const cArr=st.reduce((a,s)=>a+s.custo,0)/st.reduce((a,s)=>a+s.arrProd,0);
   const cap=S.baias.reduce((a,b)=>a+b.cap,0),al=alertas();
-  return `<div class="tiles">
+  return `${Y.farm?'':'<a class="alert info" href="#conta"><b>Modo só neste aparelho.</b> Os números iniciais são de exemplo, fictícios. Toque aqui para entrar na sua conta e compartilhar o confinamento com a equipe.</a>'}
+  ${Y.novo?'<a class="alert info" href="#conta"><b>Falta um passo.</b> Toque aqui para escolher como começar o confinamento compartilhado.</a>':''}
+  <div class="tiles">
    <div class="tile"><b>${n(cab)}</b><span>cabeças no cocho</span></div>
    <div class="tile"><b>${A.length}</b><span>lotes ativos</span></div>
    <div class="tile"><b>${n(gm,2)}</b><span>GMD médio, kg/dia</span></div>
-   <div class="tile"><b>${rs(cArr)}</b><span>custo da @ produzida</span></div></div>
-  <a class="btn" href="#simular">Simular uma compra de gado</a>
+   <div class="tile cst"><b>${rs(cArr)}</b><span>custo da @ produzida</span></div></div>
+  <a class="btn cst" href="#simular">Simular uma compra de gado</a>
   <h3>Precisa de atenção</h3>
   ${al.length?al.map(a=>`<div class="alert ${a[0]==='bad'?'bad':''}">${esc(a[1])}</div>`).join(''):'<div class="sub">Nada pendente hoje.</div>'}
   <h3>Ocupação das baias</h3>
   <div class="card">${S.baias.map(b=>{const c=A.filter(l=>l.baia===b.id).reduce((a,l)=>a+stats(l).cab,0);
-    return `<div><div class="row"><span>${esc(b.nome)}</span><span class="num sub">${c} / ${b.cap}</span></div><div class="bar"><i style="width:${Math.min(100,c/b.cap*100)}%"></i></div></div>`}).join('')}
-    <div class="sub">Total: ${n(cab)} de ${n(cap)} vagas (${n(cab/cap*100)}%).</div></div>
-  <h3>Lotes</h3>${A.map(loteCard).join('')}`},
+    return `<div><div class="row"><span>${esc(b.nome)} <button class="link" data-act="editar" data-col="baias" data-id="${b.id}" style="font-size:13px;font-weight:500">editar</button></span><span class="num sub">${c} / ${b.cap}</span></div><div class="bar"><i style="width:${Math.min(100,c/b.cap*100)}%"></i></div></div>`}).join('')}
+    <div class="sub">${cap?`Total: ${n(cab)} de ${n(cap)} vagas (${n(cab/cap*100)}%).`:'Nenhuma baia cadastrada ainda.'}</div>
+    <button class="btn sm" data-act="novaBaia" style="align-self:flex-start">Nova baia</button></div>
+  <h3>Lotes</h3>${A.map(loteCard).join('')||'<div class="card"><div class="sub">Nenhum lote ativo. Cadastre a entrada dos animais para começar.</div><button class="btn pri" data-act="novoLote">Novo lote</button></div>'}`},
 
 lotes(){
   if(ui.lote){const l=S.lotes.find(x=>x.id===ui.lote);if(l)return V.lote(l)}
@@ -308,46 +489,57 @@ lote(l){const s=stats(l),b=baia(l.baia);
   return `<button class="link" data-act="voltar" style="align-self:flex-start">‹ Todos os lotes</button>
   <div class="row"><div><h2>${esc(l.nome)}</h2><div class="sub">${esc(b.nome)} · entrada ${dm(l.entrada)} · ${l.cab} cab a ${n(l.pesoEnt)} kg · ${rs(l.precoCompra)}/@</div></div>${pillGmd(s.gmd)}</div>
   <div class="kv"><div><b>${s.cab}</b><span>cabeças${s.mortes?' ('+s.mortes+' morte'+(s.mortes>1?'s':'')+')':''}</span></div><div><b>${s.dias}</b><span>dias de cocho</span></div><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div>
-   <div><b>${n(s.cms,1)} kg</b><span>MS por cab/dia</span></div><div><b>${n(s.arrProd/s.cab,2)} @</b><span>produzidas por cab</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+   <div><b>${n(s.cms,1)} kg</b><span>MS por cab/dia</span></div><div><b>${n(s.arrProd/s.cabRes,2)} @</b><span>produzidas por cab</span></div><div class="cst"><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
   <div class="card"><div class="row"><h3 style="margin:0">Evolução do peso médio</h3><button class="btn sm" data-act="pesar" data-id="${l.id}">Nova pesagem</button></div>
    <svg class="spark" viewBox="0 0 300 90" role="img" aria-label="Peso médio do lote ao longo dos dias">
     <path d="${path} L${X(pts[pts.length-1].d)} 85 L10 85 Z" fill="var(--acc)" opacity=".12"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
     ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.p)}" r="3.5" fill="${p.e?'var(--card)':'var(--acc)'}" stroke="var(--acc)" stroke-width="1.5"/><text x="${X(p.d)}" y="${Y(p.p)-7}" font-size="9" text-anchor="${X(p.d)>250?'end':X(p.d)<40?'start':'middle'}" fill="var(--ink)">${n(p.p)}</text>`).join('')}</svg>
-   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.v?'Venda':p.in?'Entrada':'Pesagem'} · ${dm(p.d)}</span><span class="num">${n(p.p)} kg${p.id?` <button class="link" data-act="excluir" data-col="pesagens" data-id="${p.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>
-  <div class="card"><h3 style="margin:0">Custos até agora</h3><div class="list">
+   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.v?'Venda':p.in?'Entrada':'Pesagem'} · ${dm(p.d)}${p.id?por('pesagens',p.id):''}</span><span class="num">${n(p.p)} kg${p.id?` ${ed('pesagens',p.id)}`:''}</span></div>`).join('')}</div></div>
+  <div class="card cst"><h3 style="margin:0">Custos até agora</h3><div class="list">
    <div><span>Alimentação (trato)</span><span class="num">${rs(s.alim)}</span></div><div><span>Fornecido direto do estoque</span><span class="num">${rs(s.dir)}</span></div><div><span>Sanidade</span><span class="num">${rs(s.san)}</span></div>
    <div><span>Custo fixo (${rs(S.cfg.diaria,2)}/cab/dia)</span><span class="num">${rs(s.oper)}</span></div>
    <div><span>Despesas gerais e perdas rateadas</span><span class="num">${rs(s.ger)}</span></div>
-   <div><b>${s.vendido?'Resultado realizado':'Margem se vendesse hoje'}</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)} · ${rs(s.margem/s.cab)}/cab</b></div></div></div>
-  ${l.status==='ativo'?`<button class="btn pri" data-act="encerrar" data-id="${l.id}">Registrar venda e encerrar</button>`:
-    `<div class="card"><h3 style="margin:0">Venda</h3><div class="list"><div><span>${dm(l.saida)} · ${l.venda?l.venda.cab+' cab a '+n(l.venda.peso)+' kg, '+n(l.venda.rend,1)+'% de rendimento':'encerrado sem venda registrada'}</span><span class="num">${l.venda?rs(l.venda.preco,2)+'/@':''}</span></div></div></div>`}`},
+   <div><b>${s.vendido?'Resultado realizado':'Margem se vendesse hoje'}</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)} · ${rs(s.margem/s.cabRes)}/cab</b></div></div></div>
+  ${(l.parciais||[]).length||l.status!=='ativo'?`<div class="card"><h3 style="margin:0">Vendas</h3><div class="list">
+    ${(l.parciais||[]).map(x=>`<div><span>Parcial · ${dm(x.data)}<br><span class="sub">${x.cab} cab a ${n(x.peso)} kg, ${n(x.rend,1)}% de rendimento</span></span><span class="num"><span class="cst">${rs(x.preco,2)}/@</span> <button class="link" data-act="excluirParcial" data-id="${l.id}" data-p="${x.id}">excluir</button></span></div>`).join('')}
+    ${l.status!=='ativo'?`<div><span>Venda final · ${dm(l.saida)}<br><span class="sub">${l.venda?l.venda.cab+' cab a '+n(l.venda.peso)+' kg, '+n(l.venda.rend,1)+'% de rendimento':'encerrado sem venda registrada'}</span></span><span class="num cst">${l.venda?rs(l.venda.preco,2)+'/@':''}</span></div>`:''}</div></div>`:''}
+  ${l.status==='ativo'?`<div class="acts"><button class="btn" data-act="editar" data-col="lotes" data-id="${l.id}">Editar ou trocar de baia</button><button class="btn" data-act="tratoDia" data-id="${l.id}">Trato de outro dia</button>
+    <button class="btn" data-act="vendaParcial" data-id="${l.id}">Venda parcial</button><button class="btn pri" data-act="encerrar" data-id="${l.id}">Vender e encerrar</button></div>`:''}
+  ${(()=>{const D=tratoDias(l),M=ui.tudo?D:D.slice(0,7);return `<div class="card"><h3 style="margin:0">Trato por dia</h3>
+    ${D.length?`<div class="list">${M.map(x=>`<div><span>${dm(x.d)}${x.le?` · cocho ${x.le.nota}`:''}<br><span class="sub">${x.ts.map(t=>`${n(t.kg)} kg ${esc(dieta(t.dieta).nome)}${por('tratos',t.id)} ${ed('tratos',t.id)}`).join('<br>')}</span></span>
+      <span class="num">${n(x.kg)} kg<br><span class="sub">${n(x.ms/s.cab,1)} kg MS/cab</span></span></div>`).join('')}</div>
+    ${D.length>7?`<button class="link" data-act="tudo" style="align-self:flex-start">${ui.tudo?'Mostrar só os últimos 7 dias':`Ver os ${D.length} dias`}</button>`:''}`:'<div class="sub">Nenhum trato lançado neste lote.</div>'}</div>`})()}
+  <div class="card"><div class="row"><h3 style="margin:0">${s.vendido?'Relatório de fechamento':'Relatório do lote até hoje'}</h3><button class="btn sm" data-act="copiarRel" data-id="${l.id}">Copiar</button></div>
+   <div class="list">${relatorio(l).map(r=>`<div class="${r[2]?'cst':''}"><span>${r[0]}</span><span class="num" style="white-space:normal;text-align:right">${r[1]}</span></div>`).join('')}</div>
+   ${s.vendido?'':'<div class="sub">Peso, receita e resultado são estimativas enquanto o lote não for vendido.</div>'}</div>`},
 
 trato(){
   const rec=['Cocho limpo: aumentar cerca de 5%','Ideal: manter a quantidade','Sobra leve: manter e observar','Sobra alta: reduzir cerca de 5%','Muita sobra: reduzir 10% e checar a dieta'];
   return `<div class="row"><h2>Trato de hoje</h2><span class="sub">${dm(HOJE)}</span></div>
-  ${ativos().map(l=>{const s=stats(l),d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=Math.min(100,s.hojeKg/s.previsto*100);
+  ${ativos().length?'':'<div class="card"><div class="sub">Nenhum lote ativo para tratar. Cadastre um lote primeiro.</div><a class="btn" href="#lotes">Ir para Lotes</a></div>'}
+  ${ativos().map(l=>{const s=stats(l),d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=s.previsto>0?Math.min(100,s.hojeKg/s.previsto*100):0;
    const hj=S.tratos.filter(t=>t.lote===l.id&&t.data===HOJE),vezes=hj.length;
    return `<div class="card"><div class="row"><div><div class="name">${esc(baia(l.baia).nome)} · ${esc(l.nome)}</div><div class="sub">${s.cab} cab · dieta ${esc(d.nome)} (${n(d.ms)}% MS)</div></div>
     <span class="pill ${pct>=95?'ok':pct>0?'warn':'bad'}">${pct>=95?'Completo':pct>0?'Parcial':'Pendente'}</span></div>
     <div><div class="row"><span class="num"><b>${n(s.hojeKg)}</b> de ${n(s.previsto)} kg previstos</span><span class="sub">${vezes} trato${vezes===1?'':'s'}</span></div><div class="bar"><i style="width:${pct}%"></i></div>
-     ${hj.length?`<div class="list" style="margin-top:6px">${hj.map((t,i)=>`<div><span>${i+1}º trato · ${esc(dieta(t.dieta).nome)}</span><span class="num">${n(t.kg)} kg <button class="link" data-act="excluir" data-col="tratos" data-id="${t.id}">excluir</button></span></div>`).join('')}</div>`:''}</div>
+     ${hj.length?`<div class="list" style="margin-top:6px">${hj.map((t,i)=>`<div><span>${i+1}º trato · ${esc(dieta(t.dieta).nome)}${por('tratos',t.id)}</span><span class="num">${n(t.kg)} kg ${ed('tratos',t.id)}</span></div>`).join('')}</div>`:''}</div>
     <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Quantidade fornecida (kg)<input id="kg-${l.id}" type="number" inputmode="decimal" min="0" placeholder="${n(Math.max(0,s.previsto-s.hojeKg))}"></label>
      <button class="btn pri" data-act="lancar" data-id="${l.id}" style="align-self:flex-end">Lançar</button></div>
     <div><div class="sub" style="margin-bottom:4px">Leitura de cocho da manhã (0 = limpo, 4 = muita sobra)</div>
      <div class="chips">${[0,1,2,3,4].map(i=>`<button data-act="leitura" data-id="${l.id}" data-n="${i}" aria-pressed="${!!(le&&le.nota===i)}">${i}</button>`).join('')}</div>
      ${le?`<div class="sub" style="margin-top:6px">${rec[le.nota]}</div>`:''}</div>
     <label>Dieta em uso<select id="di-${l.id}" data-chg="dieta" data-id="${l.id}">${S.dietas.map(x=>`<option value="${x.id}" ${x.id===l.dieta?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label></div>`}).join('')}
-  <h3>Dietas cadastradas</h3><div class="card"><div class="list">${S.dietas.map(x=>{const d=dieta(x.id);return `<div><span>${esc(d.nome)} · ${n(d.ms)}% MS${d.comp&&d.comp.length?`<br><span class="sub">${d.comp.map(c=>n(c.p)+'% '+esc(insumo(c.i).nome)).join(' · ')}</span>`:''}</span><span class="num">${rs(d.custo,2)}/kg MN</span></div>`}).join('')}</div>
-  <div class="sub">O custo de cada dieta vem do preço médio das compras dos insumos.</div>
+  <h3>Dietas cadastradas</h3><div class="card"><div class="list">${S.dietas.map(x=>{const d=dieta(x.id);return `<div><span>${esc(d.nome)} · ${n(d.ms)}% MS${d.comp&&d.comp.length?`<br><span class="sub">${d.comp.map(c=>n(c.p)+'% '+esc(insumo(c.i).nome)).join(' · ')}</span>`:''}</span><span class="num cst">${rs(d.custo,2)}/kg MN</span></div>`}).join('')}</div>
+  <div class="sub cst">O custo de cada dieta vem do preço médio das compras dos insumos.</div>
   <button class="btn sm" data-act="novaDieta" style="align-self:flex-start">Nova dieta</button></div>`},
 
 sanidade(){
   const ev=[...S.sanidade].sort((a,b)=>a.data<b.data?1:-1),tot=ev.reduce((a,e)=>a+e.custo,0),m=ev.filter(e=>e.tipo==='Morte').reduce((a,e)=>a+e.cab,0);
   const ent=S.lotes.reduce((a,l)=>a+l.cab,0);
   return `<div class="row"><h2>Sanidade</h2><button class="btn pri" data-act="novoEvento">Novo evento</button></div>
-  <div class="kv"><div><b>${ev.length}</b><span>eventos</span></div><div><b>${rs(tot)}</b><span>gasto total</span></div><div><b>${n(m/ent*100,2)}%</b><span>mortalidade</span></div></div>
-  <div class="card"><div class="list">${ev.map(e=>{const l=S.lotes.find(x=>x.id===e.lote)||{nome:'–'};
-   return `<div><span><span class="pill ${e.tipo==='Morte'?'bad':e.tipo==='Tratamento'?'warn':'ok'}">${esc(e.tipo)}</span> ${esc(e.produto)}<br><span class="sub">${dm(e.data)} · ${esc(l.nome)} · ${e.cab} cab${e.i&&e.q?' · '+fq(insumo(e.i),e.q)+' de '+esc(insumo(e.i).nome):''}</span></span><span class="num">${e.custo?rs(e.custo):''} <button class="link" data-act="excluir" data-col="sanidade" data-id="${e.id}">excluir</button></span></div>`}).join('')}</div></div>`},
+  <div class="kv"><div><b>${ev.length}</b><span>eventos</span></div><div class="cst"><b>${rs(tot)}</b><span>gasto total</span></div><div><b>${n(m/ent*100,2)}%</b><span>mortalidade</span></div></div>
+  <div class="card"><div class="list">${ev.length?'':'<div><span class="sub">Nenhum evento lançado.</span></div>'}${ev.map(e=>{const l=S.lotes.find(x=>x.id===e.lote)||{nome:'–'};
+   return `<div><span><span class="pill ${e.tipo==='Morte'?'bad':e.tipo==='Tratamento'?'warn':'ok'}">${esc(e.tipo)}</span> ${esc(e.produto)}<br><span class="sub">${dm(e.data)} · ${esc(l.nome)} · ${e.cab} cab${e.i&&e.q?' · '+fq(insumo(e.i),e.q)+' de '+esc(insumo(e.i).nome):''}${por('sanidade',e.id)}</span></span><span class="num"><span class="cst">${e.custo?rs(e.custo):''}</span> ${ed('sanidade',e.id)}</span></div>`}).join('')}</div></div>`},
 
 compras(){
   const E=estoque(),gado=S.lotes.reduce((a,l)=>a+stats(l).compra,0),desp=S.despesas.reduce((a,d)=>a+d.valor,0);
@@ -361,18 +553,17 @@ compras(){
     <span class="pill ${e.kg<0||e.dias<10?'bad':e.dias<20?'warn':'ok'}">${e.kg<0?'negativo':isFinite(e.dias)?n(e.dias)+' dias':e.kg>0?'em estoque':'zerado'}</span></div>
     <div class="bar"><i style="width:${e.comp?Math.max(0,Math.min(100,e.kg/e.comp*100)):0}%"></i></div></div>`;
   return `<h2>Estoque e compras</h2>
-  <div class="row" style="justify-content:flex-start"><button class="btn pri" data-act="comprarInsumo">Entrada de alimento</button><button class="btn pri" data-act="comprarItem">Entrada de medicamento ou outro</button><button class="btn" data-act="saida">Saída de estoque</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button></div>
+  <div class="acts"><button class="btn pri" data-act="comprarInsumo">Entrada de alimento</button><button class="btn pri" data-act="comprarItem">Entrada de medicamento ou outro</button><button class="btn" data-act="saida">Saída de estoque</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button><button class="btn" data-act="novoInsumo">Novo item de estoque</button></div>
   <h3>Posição geral dos insumos</h3>
   <div class="kv"><div><b>${rs(comprado)}</b><span>comprado ou produzido</span></div><div><b>${rs(usado)}</b><span>usado e alocado</span></div><div><b>${rs(emEst)}</b><span>parado em estoque</span></div></div>
   <div class="sub">Só o que sai do estoque vira custo. O que foi comprado e não foi usado continua aqui, com o seu valor, e não pesa em nenhum lote.</div>
   ${['Alimento','Medicamento','Outro'].map(c=>{const L=E.filter(e=>(e.i.cat||'Outro')===c);return L.length?`<h3>${c==='Outro'?'Outros itens':c+'s'}</h3><div class="card">${L.map(linha).join('')}</div>`:''}).join('')}
   <div class="sub">Baixas automáticas: trato (pela composição da dieta) e eventos de sanidade que usam item do estoque. O resto sai por "Saída de estoque". Dias de estoque pelo consumo dos últimos 7 dias.</div>
-  <button class="btn sm" data-act="novoInsumo" style="align-self:flex-start">Novo item de estoque</button>
   <h3>Saídas diretas</h3>
-  <div class="card">${sai.length?`<div class="list">${sai.map(x=>{const it=insumo(x.i);return `<div><span>${esc(it.nome)} · ${fq(it,x.q)}<br><span class="sub">${dm(x.data)} · ${esc(destino(x))}</span></span><span class="num">${rs(x.q*custoMedio(S,x.i))} <button class="link" data-act="excluir" data-col="saidas" data-id="${x.id}">excluir</button></span></div>`}).join('')}</div>`:'<div class="sub">Nenhuma saída direta lançada.</div>'}</div>
+  <div class="card">${sai.length?`<div class="list">${sai.map(x=>{const it=insumo(x.i);return `<div><span>${esc(it.nome)} · ${fq(it,x.q)}<br><span class="sub">${dm(x.data)} · ${esc(destino(x))}${por('saidas',x.id)}</span></span><span class="num">${rs(x.q*custoMedio(S,x.i))} ${ed('saidas',x.id)}</span></div>`}).join('')}</div>`:'<div class="sub">Nenhuma saída direta lançada.</div>'}</div>
   <h3>Histórico de compras</h3>
   <div class="sub">Gado ${rs(gado)} · insumos ${rs(comprado)} · outras despesas ${rs(desp)}</div>
-  <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}${h.col?` <button class="link" data-act="excluir" data-col="${h.col}" data-id="${h.id}">excluir</button>`:''}</span></div>`).join('')}</div></div>`},
+  <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}${h.col?por(h.col,h.id):''}</span></span><span class="num">${rs(h.v)}${h.col?' '+ed(h.col,h.id):''}</span></div>`).join('')}</div></div>`},
 
 simular(){const p=S.sim,f=(k,l)=>`<label>${l}<input id="sim-${k}" data-sim="${k}" type="number" inputmode="decimal" step="any" min="0" value="${p[k]}"></label>`,
    sel=(k,l,o)=>`<label>${l}<select id="sim-${k}" data-simsel="${k}">${o.map(x=>`<option value="${x[0]}" ${String(p[k])===String(x[0])?'selected':''}>${x[1]}</option>`).join('')}</select></label>`;
@@ -401,7 +592,7 @@ custos(){
    <label>Dias de cocho até o abate<input id="cfg-diasAlvo" data-chg="cfg" type="number" inputmode="decimal" value="${c.diasAlvo}"></label></div>
    <div class="sub">O rendimento sobe de 50% na entrada até o rendimento de abate ao longo dos dias de cocho informados. O custo fixo cobre o que você não lança em Compras, como mão de obra e depreciação; se lançar tudo, deixe em 0,01. Lotes vendidos usam os dados reais da venda.</div></div>
   ${S.lotes.map(l=>{const s=stats(l),t=s.custo||1;
-   return `<div class="card"><div class="row"><div class="name">${esc(l.nome)}${s.vendido?' · vendido':''}</div><span class="pill ${s.margem>=0?'ok':'bad'}">${rs(s.margem/s.cab)}/cab</span></div>
+   return `<div class="card"><div class="row"><div class="name">${esc(l.nome)}${s.vendido?' · vendido':''}</div><span class="pill ${s.margem>=0?'ok':'bad'}">${rs(s.margem/s.cabRes)}/cab</span></div>
    <div class="bar" style="height:12px"><i class="a" style="width:${(s.alim+s.dir)/t*100}%"></i><i class="b" style="width:${s.san/t*100}%"></i><i class="c" style="width:${(s.oper+s.ger)/t*100}%"></i></div>
    <div class="legend"><span><i style="background:var(--acc)"></i>Alimentação e insumos ${n((s.alim+s.dir)/t*100)}%</span><span><i style="background:var(--ok)"></i>Sanidade ${n(s.san/t*100)}%</span><span><i style="background:var(--mute)"></i>Operacional e gerais ${n((s.oper+s.ger)/t*100)}%</span></div>
    <div class="list">
@@ -413,19 +604,74 @@ custos(){
     <div><span>Rendimento considerado</span><span class="num">${n(s.rendAtual,1)}%</span></div>
     <div><span>${s.vendido?'Receita da venda':'Receita se vendesse hoje'}</span><span class="num">${rs(s.receita)}</span></div>
     <div><b>${s.vendido?'Resultado realizado':'Margem do lote'}</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)}</b></div></div></div>`}).join('')}
-  <h3>Dados deste aparelho</h3>
-  <div class="card"><div class="sub">Os lançamentos ficam só neste navegador. Para levar para outro computador ou celular, copie o backup aqui e restaure lá.</div>
-   <div class="row" style="justify-content:flex-start"><button class="btn" data-act="backup">Copiar backup</button><button class="btn" data-act="restaurar">Restaurar de um backup</button><button class="btn" data-act="reset">Voltar aos dados de exemplo</button></div></div>`}
+  <h3>Cópia dos dados</h3>
+  ${Y.farm?`<div class="card"><div class="sub">Os lançamentos deste confinamento são guardados no servidor e compartilhados com a equipe. Se quiser, copie também um backup em texto.</div>
+   <div class="acts"><button class="btn" data-act="backup">Copiar backup</button><a class="btn" href="#conta">Conta e sincronização</a></div></div>`:
+  `<div class="card"><div class="sub">Sem conta, os lançamentos ficam só neste aparelho. Para compartilhar com a equipe, entre na sua conta. Também dá para copiar o backup aqui e restaurar em outro aparelho.</div>
+   <div class="acts"><button class="btn" data-act="backup">Copiar backup</button><button class="btn" data-act="restaurar">Restaurar de um backup</button><button class="btn" data-act="reset">Voltar aos dados de exemplo</button><a class="btn" href="#conta">Entrar na conta</a></div></div>`}`},
+
+mais(){const it=(h,ic,t,s)=>`<a href="#${h}"><span class="ic">${IC[ic]}</span><span><b>${t}</b><span class="sub">${s}</span></span><span class="seta">›</span></a>`;
+  return `<h2>Mais</h2><div class="menu">
+   ${it('sanidade','sanidade','Sanidade','Vacinas, vermífugos, tratamentos e mortes')}
+   ${semCusto()?'':it('custos','custos','Custos e resultado','Custo por lote, margem e parâmetros')+it('simular','simular','Simulador de compra','Quanto sobra numa compra de boi magro')}
+   ${it('conta','conta','Conta e sincronização',Y.farm?esc(Y.farm.nome)+' · '+esc(Y.user?Y.user.nome:''):'Entrar, convidar a equipe e instalar no celular')}</div>`},
+
+conta(){
+  const inst=standalone()?'':`<h3>Instalar no celular</h3><div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
+    /iPhone|iPad|iPod/.test(navigator.userAgent)?'No iPhone: abra este endereço no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O aplicativo passa a abrir pelo ícone e funciona sem internet.':
+    'No Android: no menu do Chrome (⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial". No iPhone: pelo Safari, Compartilhar e "Adicionar à Tela de Início". Depois de instalado, funciona sem internet.'}</div>
+    ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}</div>`;
+  if(!Y.farm||!Y.token)return `<h2>Conta e sincronização</h2>
+   ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para enviar ${pend()?`os ${pend()} lançamentos que estão guardados neste aparelho`:'e receber os lançamentos'}.</div>`:''}
+   <div class="card"><div class="sub">Com a conta, todo mundo da equipe vê o mesmo confinamento. O aplicativo continua funcionando sem internet: o que for lançado offline sobe sozinho quando a conexão voltar.</div>
+    <button class="btn pri" data-act="login">Entrar</button>
+    ${Y.farm?'':`<button class="btn" data-act="convite">Tenho um código de convite</button><button class="btn" data-act="novaFazenda">Criar um confinamento novo</button>
+    <div class="sub">Ao entrar, este aparelho passa a mostrar os dados do confinamento compartilhado no lugar dos que estão aqui agora.</div>`}</div>
+   ${Y.farm?'<button class="link" data-act="sair" style="align-self:flex-start">Sair deste confinamento neste aparelho</button>':''}${inst}`;
+  if(Y.novo)return `<h2>${esc(Y.farm.nome)}</h2>
+   <div class="card"><div class="name">Como quer começar?</div><div class="sub">Este confinamento ainda não tem nenhum lançamento no servidor.</div>
+    <button class="btn pri" data-act="comecar" data-modo="limpo">Começar limpo</button><div class="sub">Fica só o cadastro padrão de baias, itens de estoque e dietas, sem lotes. É o indicado para começar a usar de verdade.</div>
+    <button class="btn" data-act="comecar" data-modo="aparelho">Enviar os dados deste aparelho</button><div class="sub">Sobe tudo o que está neste aparelho agora, inclusive os dados de exemplo fictícios, se ainda estiverem aqui.</div></div>
+   <button class="link" data-act="sair" style="align-self:flex-start">Sair</button>`;
+  if(navigator.onLine&&(!Y.me||Date.now()-(Y.me.em||0)>60000))setTimeout(carregarMe,0);
+  const me=Y.me||{},dono=Y.user.papel==='dono',p=pend();
+  return `<h2>${esc(Y.farm.nome)}</h2>
+   <div class="card"><div class="row"><div><div class="name">${esc(Y.user.nome)}</div><div class="sub">${esc(Y.user.login)} · ${PAPEIS[Y.user.papel]||Y.user.papel}</div></div>
+     <span class="pill ${falha?'bad':p||rede||!navigator.onLine?'warn':'ok'}">${falha?'falha':!navigator.onLine||rede?'offline':p?p+' a enviar':'em dia'}</span></div>
+    <div class="sub">${falha?esc(falha)+' ':''}${Y.ok?'Última sincronização: '+new Date(Y.ok).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+'.':'Ainda não sincronizou.'}${p?` ${p} lançamento${p>1?'s':''} guardado${p>1?'s':''} neste aparelho, esperando para subir.`:''}</div>
+    <div class="acts"><button class="btn pri" data-act="sincronizar">Sincronizar agora</button><button class="btn" data-act="trocarSenha">Trocar senha</button><button class="btn bad" data-act="sair">Sair</button></div></div>
+   <h3>Equipe</h3>
+   <div class="card">${me.membros?`<div class="list">${me.membros.filter(m=>m.ativo).map(m=>`<div><span>${esc(m.nome)}<br><span class="sub">${esc(m.login)}${dono&&m.id!==Y.user.id?'':' · '+(PAPEIS[m.papel]||m.papel)}</span>${dono&&m.id!==Y.user.id?`<select data-chg="papel" data-id="${esc(m.id)}" aria-label="Acesso de ${esc(m.nome)}" style="margin-top:6px">${['membro','tratador','consulta'].map(k=>`<option value="${k}"${m.papel===k?' selected':''}>${PAPEIS[k]}</option>`).join('')}</select>`:''}</span>${dono&&m.id!==Y.user.id?`<button class="link" data-act="removerMembro" data-id="${esc(m.id)}" data-nome="${esc(m.nome)}">remover</button>`:''}</div>`).join('')}</div>`:'<div class="sub">A lista da equipe aparece quando houver internet.</div>'}</div>
+   ${dono?`<h3>Convidar alguém</h3><div class="card">${me.convite?`<div class="code">${esc(me.convite)}</div><div class="sub">Passe este código para a pessoa. Ela abre o aplicativo, vai em Conta, toca em "Tenho um código de convite" e cria o próprio usuário e senha.</div>
+     <div class="acts"><button class="btn" data-act="copiarConvite">Copiar código</button><button class="btn" data-act="novoConvite">Gerar código novo</button></div>`:'<div class="sub">O código de convite aparece quando houver internet.</div>'}</div>`:''}
+   ${inst}`}
 };
+const IC={resumo:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>',lotes:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
+  trato:'<path d="M3 10h18l-2 9H5z"/><path d="M8 10V7M12 10V4M16 10V7"/>',compras:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
+  mais:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',sanidade:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/>',
+  custos:'<path d="M4 4v16h16M8 16v-4M12 16V8M16 16v-6"/>',simular:'<rect x="5" y="3" width="14" height="18" rx="2"/><path d="M8 7h8M8 12h2M14 12h2M8 16h2M14 16h2"/>',
+  conta:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>'};
+for(const k in IC)IC[k]=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+let instalar=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 
 // ---------- navegação ----------
-const ROTAS=['resumo','lotes','trato','sanidade','compras','custos','simular'];
-function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)?h:'resumo'}
-function render(){const r=rota();
+const ROTAS=['resumo','lotes','trato','sanidade','compras','custos','simular','mais','conta'];
+const ABAS=[['resumo','Resumo'],['lotes','Lotes'],['trato','Trato'],['compras','Estoque'],['mais','Mais']];
+const FECHADAS=['compras','custos','simular']; // telas de dinheiro, fora do alcance do tratador
+let navDe='';
+function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)&&!(semCusto()&&FECHADAS.includes(h))?h:'resumo'}
+function render(){const r=rota(),aba=ABAS.some(a=>a[0]===r)?r:'mais',pp=papel();pendR=false;
+  document.body.classList.toggle('sc',semCusto());document.body.classList.toggle('ro',soLe());
+  if(navDe!==pp){navDe=pp;document.getElementById('nav').innerHTML=ABAS.filter(a=>!(semCusto()&&FECHADAS.includes(a[0]))).map(a=>`<a href="#${a[0]}"><span class="ic">${IC[a[0]]}</span>${a[1]}</a>`).join('')}
   document.getElementById('view').innerHTML=V[r]();
-  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
-addEventListener('hashchange',()=>{ui.lote=null;render();document.querySelector('main').scrollTop=0});
-document.getElementById('hoje').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+aba?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+// o que chega do servidor não redesenha a tela enquanto a pessoa está digitando
+const editando=()=>{const a=document.activeElement;return sh.classList.contains('on')||!!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.closest('#view'))};
+function renderSeguro(){if(editando()){pendR=true;return}render()}
+document.addEventListener('focusout',()=>{if(pendR)setTimeout(()=>{if(pendR)renderSeguro()},200)});
+const entrada=()=>{const v=document.getElementById('view');v.classList.remove('in');void v.offsetWidth;v.classList.add('in')};
+addEventListener('hashchange',()=>{if(ui.manter)ui.manter=false;else ui.lote=null;render();entrada();document.querySelector('main').scrollTop=0});
+const setHoje=()=>{document.getElementById('hoje').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'})};setHoje();
 
 // ---------- formulário em folha ----------
 const sh=document.getElementById('sheet');let onSave=null;
@@ -433,26 +679,96 @@ function sheet(t,d,fields,cb,okTxt){
   document.getElementById('sheet-t').textContent=t;document.getElementById('sheet-d').textContent=d||'';
   document.getElementById('sheet-ok').textContent=okTxt||'Salvar';document.getElementById('sheet-e').textContent='';
   document.getElementById('sheet-g').innerHTML=fields.map(f=>`<label style="${f.full?'grid-column:1/-1':''}">${f.label}${f.opts?
-    `<select id="f-${f.id}">${f.opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`:
-    f.type==='area'?`<textarea id="f-${f.id}" rows="7">${esc(f.val??'')}</textarea>`:`<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?'':'inputmode="decimal" step="any" min="0"'} value="${f.val??''}">`}</label>`).join('');
-  onSave=()=>{const o={};for(const f of fields){const el=document.getElementById('f-'+f.id);let v=el.value.trim();
+    `<select id="f-${f.id}">${f.opts.map(o=>`<option value="${esc(o[0])}"${f.val!=null&&String(o[0])===String(f.val)?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:
+    f.type==='area'?`<textarea id="f-${f.id}" rows="7">${esc(f.val??'')}</textarea>`:`<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?(f.auto?`autocomplete="${f.auto}" autocapitalize="none" autocorrect="off" spellcheck="false"`:''):'inputmode="decimal" step="any" min="0"'} value="${esc(f.val??'')}">`}</label>`).join('');
+  onSave=()=>{const o={};for(const f of fields){const el=document.getElementById('f-'+f.id);let v=f.raw?el.value:el.value.trim();
       if(!f.type&&!f.opts){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<0||(v===0&&!f.zero))return `Preencha "${f.label}" com um número válido.`}
       else if(!v&&!f.opt)return `Preencha "${f.label}".`;o[f.id]=v}
     return cb(o)};
   sh.classList.add('on');const first=sh.querySelector('input,select,textarea');if(first)first.focus()}
-const fechar=()=>sh.classList.remove('on');
+let enviando=false;
+const fechar=()=>{if(enviando)return;sh.classList.remove('on');if(pendR)renderSeguro()};
 document.getElementById('sheet-x').onclick=fechar;
 sh.addEventListener('click',e=>{if(e.target===sh)fechar()});
-document.getElementById('sheet-f').addEventListener('submit',e=>{e.preventDefault();const err=onSave&&onSave();
-  if(err){document.getElementById('sheet-e').textContent=err;return}fechar();save();render()});
+addEventListener('keydown',e=>{if(e.key==='Escape'&&sh.classList.contains('on'))fechar()});
+// o salvamento pode ser assíncrono (login, convite): o botão fica travado até o servidor responder
+document.getElementById('sheet-f').addEventListener('submit',async e=>{e.preventDefault();if(enviando)return;
+  const ok=document.getElementById('sheet-ok'),er=document.getElementById('sheet-e');enviando=true;ok.disabled=true;er.textContent='';let err;
+  try{err=onSave&&await onSave()}catch(x){err=(x&&x.msg)||'Algo deu errado. Tente de novo.'}
+  enviando=false;ok.disabled=false;if(err){er.textContent=err;return}fechar();save();render()});
 const optLotes=()=>ativos().map(l=>[l.id,l.nome]);
 
 // ---------- ações ----------
 const ACT={
- abrir(d){ui.lote=d.id;if(rota()!=='lotes')location.hash='lotes';else render();document.querySelector('main').scrollTop=0},
+ abrir(d){ui.lote=d.id;ui.tudo=false;if(rota()!=='lotes'){ui.manter=true;location.hash='lotes'}else render();document.querySelector('main').scrollTop=0},
  voltar(){ui.lote=null;render()},
  simReset(){S.sim=simPadrao();save();render()},
- novoLote(){sheet('Novo lote','Entrada de animais no confinamento.',[
+ irConta(){location.hash='conta'},
+ tudo(){ui.tudo=!ui.tudo;render()},
+ editar(d){const x=(S[d.col]||[]).find(r=>r.id===d.id);if(!x)return;const fut=o=>o.data>HOJE?'A data não pode ser futura.':'',dt={id:'data',label:'Data',type:'date',val:x.data};
+  const F={
+   pesagens(){const l=S.lotes.find(q=>q.id===x.lote);sheet('Editar pesagem',l?l.nome:'',[dt,{id:'peso',label:'Peso médio (kg)',val:x.peso}],
+     o=>{if(fut(o))return fut(o);if(l&&o.data<=l.entrada)return 'A data precisa ser depois da entrada do lote.';Object.assign(x,o)})},
+   tratos(){sheet('Editar trato','',[dt,{id:'kg',label:'Quantidade (kg)',val:x.kg},{id:'dieta',label:'Dieta',opts:S.dietas.map(q=>[q.id,q.nome]),val:x.dieta,full:1}],o=>{if(fut(o))return fut(o);Object.assign(x,o)})},
+   despesas(){sheet('Editar despesa','',[{id:'desc',label:'Descrição',type:'text',full:1,val:x.desc},{id:'valor',label:'Valor (R$)',val:x.valor},dt],o=>{if(fut(o))return fut(o);Object.assign(x,o)})},
+   compras(){const it=insumo(x.i);sheet('Editar entrada',it.nome,[{id:'q',label:`Quantidade (${it.un})`,val:x.q},{id:'valor',label:'Valor total (R$)',val:x.valor},dt,{id:'forn',label:'Fornecedor',type:'text',opt:1,val:x.forn||''}],
+     o=>{if(fut(o))return fut(o);Object.assign(x,o)})},
+   saidas(){const it=insumo(x.i);sheet('Editar saída de estoque',it.nome,[{id:'q',label:`Quantidade (${it.un})`,val:x.q},dt,
+     {id:'lote',label:'Destino',opts:[...S.lotes.map(l=>[l.id,l.nome]),['geral','Uso geral (rateado entre os lotes)'],['perda','Perda ou ajuste (rateado entre os lotes)']],val:x.lote,full:1}],
+     o=>{if(fut(o))return fut(o);const e=estoque().find(z=>z.i.id===x.i);if(e&&o.q>e.kg+x.q+1e-9)return `Só há ${fq(e.i,Math.max(0,e.kg+x.q))} em estoque.`;Object.assign(x,o)})},
+   sanidade(){sheet('Editar evento',x.tipo,[{id:'produto',label:'Produto ou motivo',type:'text',full:1,val:x.produto},{id:'cab',label:'Cabeças',val:x.cab},dt,
+     x.i?{id:'q',label:`Quantidade usada (${insumo(x.i).un})`,val:x.q,full:1}:{id:'custo',label:'Custo total (R$)',zero:1,val:x.custo,full:1}],
+     o=>{if(fut(o))return fut(o);if(x.i)o.custo=o.q*custoMedio(S,x.i);o.cab=Math.round(o.cab);Object.assign(x,o)})},
+   baias(){sheet('Editar baia','',[{id:'nome',label:'Nome',type:'text',full:1,val:x.nome},{id:'cap',label:'Capacidade (cabeças)',full:1,val:x.cap}],o=>{x.nome=o.nome;x.cap=Math.round(o.cap)})},
+   lotes(){const s=stats(x);sheet('Editar lote','Para trocar o lote de baia, escolha a baia nova.',[{id:'nome',label:'Nome do lote',type:'text',full:1,val:x.nome},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome]),val:x.baia},
+     {id:'entrada',label:'Data de entrada',type:'date',val:x.entrada},{id:'cab',label:'Cabeças que entraram',val:x.cab},{id:'pesoEnt',label:'Peso médio de entrada (kg)',val:x.pesoEnt},{id:'precoCompra',label:'Compra (R$/@)',val:x.precoCompra,full:1}],
+     o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';const fora=s.mortes+s.cabVp;if(Math.round(o.cab)<=fora)return `Já saíram ${fora} cabeças deste lote (mortes e vendas).`;
+       if(s.pes.some(q=>q.data<=o.entrada))return 'Há pesagem antes dessa data de entrada.';Object.assign(x,o,{cab:Math.round(o.cab)})})}};
+  if(F[d.col])F[d.col]()},
+ vendaParcial(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda parcial de '+l.nome,'Saída de parte dos animais. O lote continua ativo com os que ficaram.',[
+   {id:'data',label:'Data da saída',type:'date',val:HOJE},{id:'cab',label:'Cabeças vendidas'},{id:'peso',label:'Peso médio (kg)',val:Math.round(s.pesoAtual)},
+   {id:'rend',label:'Rendimento de carcaça (%)',val:n(s.rendAtual,1).replace(',','.')},{id:'preco',label:'Preço de venda (R$/@)',val:S.cfg.precoVenda,full:1}],
+   o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';if(Math.round(o.cab)>=s.cab)return `O lote tem ${s.cab} cabeças. Para vender todas, use "Vender e encerrar".`;
+     if(o.rend>70)return 'Confira o rendimento de carcaça.';(l.parciais??=[]).push({id:uid(),data:o.data,cab:Math.round(o.cab),peso:o.peso,rend:o.rend,preco:o.preco})},'Registrar venda')},
+ excluirParcial(d){const l=S.lotes.find(x=>x.id===d.id);if(!l)return;sheet('Excluir esta venda parcial?','Os animais voltam a contar no lote e os cálculos são refeitos.',[],()=>{l.parciais=(l.parciais||[]).filter(x=>x.id!==d.p)},'Excluir')},
+ tratoDia(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Trato de outro dia',l.nome+': para lançar o que ficou sem registrar.',[{id:'data',label:'Data',type:'date',val:addD(HOJE,-1)},{id:'kg',label:'Quantidade fornecida (kg)'},
+   {id:'dieta',label:'Dieta',opts:S.dietas.map(q=>[q.id,q.nome]),val:l.dieta,full:1}],
+   o=>{if(o.data<l.entrada||o.data>HOJE)return 'A data precisa estar entre a entrada do lote e hoje.';S.tratos.push({id:uid(),lote:l.id,data:o.data,kg:o.kg,dieta:o.dieta})})},
+ copiarRel(d,b){const l=S.lotes.find(x=>x.id===d.id);if(!l)return;const un=t=>String(t).replace(/&amp;/g,'&').replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&quot;/g,'"');
+   const txt=(stats(l).vendido?'RELATÓRIO DE FECHAMENTO':'RELATÓRIO DO LOTE')+'\n'+relatorio(l).filter(r=>!(r[2]&&semCusto())).map(r=>r[0]+': '+un(r[1])).join('\n');
+   const manual=()=>sheet('Relatório do lote','Selecione todo o texto e copie.',[{id:'j',label:'Relatório',type:'area',val:txt,full:1,opt:1}],()=>{},'Fechar');
+   try{navigator.clipboard.writeText(txt).then(()=>{toast('Relatório copiado. É só colar no WhatsApp ou no e-mail.')},manual)}catch(e){manual()}},
+ novaBaia(){sheet('Nova baia','Curral ou piquete onde o lote fica.',[{id:'nome',label:'Nome',type:'text',full:1},{id:'cap',label:'Capacidade (cabeças)',full:1}],
+   o=>{S.baias.push({id:uid(),nome:o.nome,cap:Math.round(o.cap)})})},
+ login(){sheet('Entrar','Use o seu usuário e a sua senha. Precisa de internet só para entrar; depois o aplicativo funciona sem.',[
+   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username',val:Y.farm&&Y.user?Y.user.login:''},{id:'senha',label:'Senha',type:'password',full:1,raw:1,auto:'current-password'}],
+   async o=>{try{await entrar(await api('auth/login',{...o,aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível entrar.'}},'Entrar')},
+ convite(){sheet('Entrar com convite','Peça o código ao dono do confinamento e crie o seu próprio usuário e senha.',[
+   {id:'convite',label:'Código de convite',type:'text',full:1,auto:'off'},{id:'nome',label:'Seu nome',type:'text',full:1},
+   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.senha.length<8)return 'A senha precisa ter pelo menos 8 caracteres.';
+     try{await entrar(await api('auth/register',{...o,convite:o.convite.toUpperCase().replace(/\s/g,''),aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível criar o acesso.'}},'Criar acesso')},
+ novaFazenda(){sheet('Novo confinamento','Para quem vai ser o dono. A chave de instalação é fornecida por quem administra o servidor.',[
+   {id:'fazenda',label:'Nome do confinamento',type:'text',full:1},{id:'chave',label:'Chave de instalação',type:'password',full:1,raw:1,auto:'off'},{id:'nome',label:'Seu nome',type:'text',full:1},
+   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.senha.length<8)return 'A senha precisa ter pelo menos 8 caracteres.';
+     try{await entrar(await api('auth/register',{...o,aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível criar o confinamento.'}},'Criar')},
+ comecar(d){comecar(d.modo);render();toast(d.modo==='limpo'?'Confinamento pronto para os primeiros lançamentos.':'Enviando os dados deste aparelho.')},
+ sincronizar(){sync(true)},
+ trocarSenha(){sheet('Trocar senha','Os outros aparelhos em que você entrou vão pedir a senha nova.',[
+   {id:'atual',label:'Senha atual',type:'password',full:1,raw:1,auto:'current-password'},{id:'nova',label:'Senha nova (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.nova.length<8)return 'A senha nova precisa ter pelo menos 8 caracteres.';try{await api('auth/senha',o);toast('Senha trocada.')}catch(e){return e.msg||'Não foi possível trocar a senha.'}},'Trocar')},
+ sair(){const p=pend();sheet('Sair da conta?',p?`Atenção: ${p} lançamento${p>1?'s':''} deste aparelho ainda não subi${p>1?'ram':'u'} para o servidor e não ser${p>1?'ão':'á'} enviado${p>1?'s':''} se você sair agora. Se puder, conecte à internet e sincronize antes.`:
+   'Este aparelho deixa de sincronizar. Para voltar, é só entrar de novo.',[],
+   async()=>{if(Y.token)try{await api('auth/logout',{})}catch(e){}Y=Y0();saveY();SH=snap();falha='';rede=false},'Sair')},
+ copiarConvite(d,b){try{navigator.clipboard.writeText(Y.me.convite).then(()=>{b.textContent='Código copiado'},()=>toast('Selecione o código e copie.'))}catch(e){toast('Selecione o código e copie.')}},
+ novoConvite(){sheet('Gerar código novo?','O código atual deixa de valer. Quem já entrou continua com acesso.',[],
+   async()=>{try{const r=await api('farm/convite',{});Y.me={...(Y.me||{}),convite:r.convite};saveY()}catch(e){return e.msg}},'Gerar')},
+ removerMembro(d){sheet(`Remover ${d.nome}?`,'A pessoa perde o acesso em todos os aparelhos. Os lançamentos que ela fez continuam.',[],
+   async()=>{try{await api(`farm/membros/${encodeURIComponent(d.id)}/remover`,{});await carregarMe()}catch(e){return e.msg}},'Remover')},
+ instalar(){if(!instalar)return;instalar.prompt();instalar.userChoice.finally(()=>{instalar=null;renderSeguro()})},
+ novoLote(){if(!S.baias.length)return ACT.novaBaia();if(!S.dietas.length)return ACT.novaDieta();
+  sheet('Novo lote','Entrada de animais no confinamento.',[
    {id:'nome',label:'Nome do lote',type:'text',full:1},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'entrada',label:'Data de entrada',type:'date',val:HOJE},
    {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)'},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])}],
    o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
@@ -467,12 +783,13 @@ const ACT={
    sheet('Excluir '+nomes[d.col]+'?','O lançamento é apagado e os cálculos são refeitos.',[],()=>{S[d.col]=S[d.col].filter(x=>x.id!==d.id)},'Excluir')},
  backup(d,b){const txt=JSON.stringify(S),manual=()=>sheet('Backup dos dados','Não foi possível copiar sozinho. Selecione todo o texto e copie.',[{id:'j',label:'Dados',type:'area',val:txt,full:1}],()=>{},'Fechar');
    try{navigator.clipboard.writeText(txt).then(()=>{b.textContent='Backup copiado'},manual)}catch(e){manual()}},
- restaurar(){sheet('Restaurar de um backup','Cole o texto copiado em "Copiar backup". Substitui todos os dados deste aparelho.',[{id:'j',label:'Backup',type:'area',full:1}],
+ restaurar(){if(Y.farm)return; // com conta, restaurar ou zerar apagaria os dados de toda a equipe
+  sheet('Restaurar de um backup','Cole o texto copiado em "Copiar backup". Substitui todos os dados deste aparelho.',[{id:'j',label:'Backup',type:'area',full:1}],
    o=>{let N;try{N=JSON.parse(o.j)}catch(e){N=null}if(!N||!Array.isArray(N.lotes)||!Array.isArray(N.dietas)||!N.cfg)return 'O texto colado não é um backup válido.';S=migrar(N)},'Restaurar')},
  lancar(d){const el=document.getElementById('kg-'+d.id),v=parseFloat(el.value.replace(',','.'));
    if(!isFinite(v)||v<=0){el.focus();el.style.borderColor='var(--bad)';return}
    const l=S.lotes.find(x=>x.id===d.id);S.tratos.push({id:uid(),lote:l.id,data:HOJE,kg:v,dieta:l.dieta});save();render()},
- leitura(d){S.leituras=S.leituras.filter(x=>!(x.lote===d.id&&x.data===HOJE));S.leituras.push({lote:d.id,data:HOJE,nota:+d.n});save();render()},
+ leitura(d){S.leituras=S.leituras.filter(x=>!(x.lote===d.id&&x.data===HOJE));S.leituras.push({id:d.id+'_'+HOJE,lote:d.id,data:HOJE,nota:+d.n});save();render()},
  novaDieta(){sheet('Nova dieta','Informe a participação de cada insumo na matéria natural. A soma precisa dar 100%.',
    [{id:'nome',label:'Nome',type:'text',full:1},...S.insumos.filter(i=>i.un==='kg'&&i.cat==='Alimento').map(i=>({id:'p_'+i.id,label:i.nome+' (%)',zero:1,val:0}))],
    o=>{const comp=S.insumos.filter(i=>i.un==='kg'&&i.cat==='Alimento').map(i=>({i:i.id,p:o['p_'+i.id]})).filter(c=>c.p>0),tot=comp.reduce((a,c)=>a+c.p,0);
@@ -506,18 +823,37 @@ const ACT={
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';let custo=o.custo,q=0;
      if(o.i){if(!(o.qt>0))return 'Informe a quantidade usada do estoque.';const e=estoque().find(x=>x.i.id===o.i);if(o.qt>e.kg+1e-9)return `Só há ${fq(e.i,Math.max(0,e.kg))} em estoque.`;q=o.qt;custo=q*e.cm}
      const ev={id:uid(),lote:o.lote,tipo:o.tipo,produto:o.produto,cab:Math.round(o.cab),data:o.data,custo};if(o.i){ev.i=o.i;ev.q=q}S.sanidade.push(ev)})},
- reset(){sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
+ reset(){if(Y.farm)return;sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
 };
-document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset,b)});
+const LIVRE=['abrir','voltar','irConta','tudo','login','convite','novaFazenda','comecar','sincronizar','trocarSenha','sair','copiarConvite','instalar','backup','simReset','copiarRel'];
+const DO_TRATADOR=['pesar','lancar','leitura','novoEvento','tratoDia','editar','excluir'],COLS_TRATADOR=['pesagens','tratos','sanidade'];
+function permitido(a,d){if(LIVRE.includes(a))return true;if(soLe())return false;
+  if(semCusto())return DO_TRATADOR.includes(a)&&(!d.col||COLS_TRATADOR.includes(d.col));
+  if(papel()!=='dono'&&['novoConvite','removerMembro'].includes(a))return false;return true}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(!b||!ACT[b.dataset.act])return;
+  if(!permitido(b.dataset.act,b.dataset))return toast(soLe()?'Seu acesso é só de consulta.':'Seu acesso não permite esta ação.');ACT[b.dataset.act](b.dataset,b)});
 document.addEventListener('input',e=>{const t=e.target;if(!t.dataset||!t.dataset.sim)return;
   const v=parseFloat(String(t.value).replace(',','.'));S.sim[t.dataset.sim]=isFinite(v)&&v>=0?v:0;save();
   const r=simCalc(S.sim),top=document.getElementById('sim-top');top.innerHTML=simTop();top.classList.toggle('neg',r.sobra<0);document.getElementById('sim-out').innerHTML=simOut()});
 document.addEventListener('change',e=>{const t=e.target;
   if(t.dataset.simsel==='kgProt'){S.sim.kgProt=+t.value;save();render()}
   if(t.dataset.simsel==='uVol'&&t.value!==S.sim.uVol){S.sim.pVol=+(t.value==='kg'?S.sim.pVol/1000:S.sim.pVol*1000).toFixed(4);S.sim.uVol=t.value;save();render()}
+  if(t.dataset.chg==='papel'){api(`farm/membros/${encodeURIComponent(t.dataset.id)}/papel`,{papel:t.value}).then(()=>{toast('Acesso alterado.');carregarMe()},x=>{toast(x.msg||'Não foi possível alterar.');render()});return}
+  if((t.dataset.chg==='cfg'||t.dataset.chg==='dieta')&&(soLe()||semCusto())){toast('Seu acesso não permite esta alteração.');render();return}
   if(t.dataset.chg==='cfg'){const v=parseFloat(t.value.replace(',','.'));if(isFinite(v)&&v>0){S.cfg[t.id.slice(4)]=v;save();render()}}
   if(t.dataset.chg==='dieta'){S.lotes.find(l=>l.id===t.dataset.id).dieta=t.value;save();render()}});
-render();
+render();entrada();chip();
+
+// ---------- conexão, instalação e uso sem internet ----------
+addEventListener('online',()=>{rede=false;chip();sync()});
+addEventListener('offline',chip);
+// ao voltar para o aplicativo: confere se o dia virou e busca o que os outros lançaram
+document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const h=iso(new Date());if(h!==HOJE){HOJE=h;setHoje();renderSeguro()}sync()});
+setInterval(()=>{if(!document.hidden)sync()},30000);
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(rota()==='conta')renderSeguro()});
+addEventListener('appinstalled',()=>{instalar=null;toast('Aplicativo instalado.')});
+if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
+sync();
 </script>
 </body>
 </html>

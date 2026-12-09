@@ -1,17 +1,26 @@
 # Controle de Confinamento
 
-Protótipo de aplicativo para controle de confinamento de gado de corte próprio.
-Uma única página (`index.html`), sem dependências e sem etapa de build.
+Aplicativo para controle de confinamento de gado de corte próprio. Funciona sem internet no celular
+(Android e iPhone) e no computador, e sincroniza com a equipe quando há conexão.
+
+- `index.html`: o aplicativo inteiro (CSS, HTML e JavaScript), sem bibliotecas e sem etapa de build.
+- `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/`: o que faz dele um aplicativo instalável que abre offline (PWA).
+- `server/`: servidor de sincronização (FastAPI + SQLite). Veja `server/README.md`.
+- `tools/gerar_icones.py`: refaz os ícones.
 
 ## Como rodar
 
-Abra `index.html` no navegador, ou sirva a pasta:
+Com sincronização (aplicativo + API na mesma porta), a partir da raiz:
 
 ```
-python3 -m http.server 8000
+python -m uvicorn server.app:app --port 8765
 ```
 
-e acesse `http://localhost:8000`.
+e acesse `http://localhost:8765`. Sem o servidor (`python -m http.server 8765` ou abrindo o arquivo), o aplicativo
+funciona no modo "só neste aparelho".
+
+Instalar no celular: Android (Chrome) menu ⋮ > "Instalar aplicativo"; iPhone (Safari) Compartilhar > "Adicionar à Tela de Início".
+A instalação e o uso offline exigem HTTPS (ou `localhost`).
 
 ## O que já existe
 
@@ -27,8 +36,23 @@ e acesse `http://localhost:8000`.
 
 ## Dados
 
-Tudo fica em um objeto `S`, gravado no `localStorage` do navegador (chave `confinamento-v1`).
-Não há servidor: cada aparelho tem os seus próprios lançamentos.
+Tudo fica em um objeto `S`, gravado no `localStorage` do aparelho (chave `confinamento-v1`). O aparelho sempre lê e grava
+ali primeiro, por isso funciona sem internet.
+
+## Sincronização
+
+- Sem conta: modo "só neste aparelho", com os dados de exemplo.
+- Com conta (tela Conta): login por pessoa; todos os membros veem o mesmo confinamento. O dono recebe um código de convite
+  para a equipe. Criar um confinamento novo exige a chave de instalação do servidor (`GMD_SETUP_KEY`).
+- Estado da sincronização em `Y` (chave `confinamento-sync`): token, usuário, confinamento, última revisão recebida (`rev`)
+  e a fila `out` (`"coleção/id"` -> hora da alteração).
+- `save()` compara `S` com a última foto (`SH`) e põe na fila o que mudou; nenhuma tela precisa avisar. `sync()` envia a
+  fila e recebe as alterações dos outros em `POST /api/sync`. Roda ao salvar, ao voltar a conexão, ao reabrir o
+  aplicativo e a cada 30 segundos.
+- Conflito: por registro, vale a alteração mais recente (hora do aparelho). Exclusão também sincroniza.
+- Todo registro sincronizado precisa de `id`. `S.sim` (simulador) não sincroniza.
+- Com conta, "restaurar backup" e "voltar ao exemplo" ficam desligados, porque apagariam os dados da equipe.
+- Ao entrar num confinamento que já tem dados, o que havia no aparelho é guardado em `confinamento-antes-de-entrar`.
 
 | Coleção | Campos |
 |---|---|
@@ -39,7 +63,7 @@ Não há servidor: cada aparelho tem os seus próprios lançamentos.
 | `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`} |
 | `pesagens` | `id`, `lote`, `data`, `peso` |
 | `tratos` | `id`, `lote`, `data`, `kg`, `dieta` |
-| `leituras` | `lote`, `data`, `nota` (0 a 4) |
+| `leituras` | `id` (`lote_data`), `lote`, `data`, `nota` (0 a 4) |
 | `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo`, `i` e `q` (item e quantidade baixados do estoque, opcionais) |
 | `compras` | `id`, `i` (item), `data`, `q` (quantidade na unidade do item; kg para alimentos), `valor`, `forn`, `origem` (Compra ou Produção própria) |
 | `saidas` | `id`, `i` (item), `q`, `data`, `lote` (id do lote, `geral` ou `perda`) |
@@ -50,7 +74,7 @@ Datas em `AAAA-MM-DD`. Os dados iniciais vêm de `exemplo()` e são fictícios.
 Dados salvos por versões anteriores passam por `migrar()` ao carregar e ao restaurar um backup.
 
 Lançamentos de pesagem, trato, sanidade, insumo e despesa podem ser excluídos pela interface (`ACT.excluir`).
-O backup (tela Custos) copia o objeto `S` como texto e permite restaurar em outro aparelho.
+O backup (tela Custos) copia o objeto `S` como texto; sem conta, permite restaurar em outro aparelho.
 
 ## Regras de cálculo
 
@@ -71,7 +95,9 @@ Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`.
 
 ## Pendências
 
-- Sistema real: banco de dados, login, uso sem internet com sincronização, consulta para sócios.
+- Publicar na VM (serviço systemd + nginx + HTTPS em um endereço próprio).
+- Lojas (Play Store e App Store): empacotar com Capacitor quando for a hora; a API já aceita CORS por `GMD_CORS_ORIGINS`.
+- Níveis de acesso (tratador sem ver custos, sócio só consulta).
 - Editar um lançamento (hoje só dá para excluir e lançar de novo).
 - Venda parcial do lote e troca de baia.
 - Histórico de trato por dia e relatório de fechamento do lote.
