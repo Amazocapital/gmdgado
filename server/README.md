@@ -89,7 +89,7 @@ O `proxy_pass` sem barra final mantém `/api/`. O nginx sobrescreve `X-Forwarded
 
 O sync valida toda a requisição antes de gravar, usa JSON canônico (UTF-8, chaves ordenadas), conserva tombstones e serializa escritores com `BEGIN IMMEDIATE`. A página normal tem até 3000 registros; vencedores de conflitos rejeitados podem acrescentar até 2000 registros, sem repetir um registro já presente. Em `more: true`, use o `rev` da resposta e `changes: []` para continuar. `cfg` usa obrigatoriamente o id `cfg`. O export inclui todas as coleções, inclusive vazias, para qualquer usuário autenticado da fazenda conforme o contrato.
 
-Limites adicionais de texto: nome da fazenda 120 caracteres e rótulo do aparelho 120; senhas têm mínimo 8 e respeitam o limite geral do corpo. O parser recusa inteiros com mais de 4300 dígitos, inclusive nas versões antigas do Python 3.10. Arquivos públicos não seguem symlinks. Use nomes versionados para atualizar ícones/fontes com cache longo. Testes usam bancos e arquivos estáticos temporários, sem depender dos dados de produção.
+Limites adicionais de texto: nome da fazenda 120 caracteres e rótulo do aparelho 120; senhas têm mínimo 6 e respeitam o limite geral do corpo. O parser recusa inteiros com mais de 4300 dígitos, inclusive nas versões antigas do Python 3.10. Arquivos públicos não seguem symlinks. Use nomes versionados para atualizar ícones/fontes com cache longo. Testes usam bancos e arquivos estáticos temporários, sem depender dos dados de produção.
 
 ## Níveis de acesso
 

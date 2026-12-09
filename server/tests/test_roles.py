@@ -88,3 +88,13 @@ def test_cli_definir_papel(client, headers, member, database, monkeypatch, capsy
         manage.main(["definir-papel", "ana", "membro"])
     assert stop.value.code == 1
     assert client.get("/api/me", headers=headers).json()["user"]["papel"] == "dono"
+
+
+def test_cli_criar_usuario_com_senha_de_seis_digitos(client, headers, database, monkeypatch):
+    monkeypatch.setenv("GMD_DB", str(database))
+    assert manage.main(["criar-usuario", "Mateus", "--nome", "Mateus", "--papel", "dono", "--senha", "623076"]) == 0
+    response = client.post("/api/auth/login", json={"login": "mateus", "senha": "623076"})
+    assert response.status_code == 200 and response.json()["user"]["papel"] == "dono"
+    assert response.json()["farm"]["nome"] == "Fazenda A"
+    with pytest.raises(SystemExit):
+        manage.main(["criar-usuario", "outro", "--nome", "Outro", "--senha", "12345"])

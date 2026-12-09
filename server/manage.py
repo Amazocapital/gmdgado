@@ -14,7 +14,7 @@ from .sync import ROLES
 
 def read_password(value=None):
     if value is None:
-        value = getpass.getpass("Senha (mínimo 8 caracteres): ")
+        value = getpass.getpass("Senha (mínimo 6 caracteres): ")
         confirmation = getpass.getpass("Repita a senha: ")
         if value != confirmation:
             raise ValueError("As senhas não conferem.")
@@ -56,6 +56,12 @@ def main(argv=None):
     reset = commands.add_parser("redefinir-senha", help="Altera senha e revoga todas as sessões")
     reset.add_argument("login")
     reset.add_argument("--senha", help="Prefira omitir e digitar a senha no prompt")
+    add = commands.add_parser("criar-usuario", help="Cria um usuário em uma fazenda existente")
+    add.add_argument("login")
+    add.add_argument("--nome", required=True)
+    add.add_argument("--papel", choices=ROLES, default="membro")
+    add.add_argument("--fazenda", help="Nome da fazenda; dispensável quando só existe uma")
+    add.add_argument("--senha", help="Prefira omitir e digitar a senha no prompt")
     role = commands.add_parser("definir-papel", help="Muda o acesso de um usuário: dono, membro, tratador ou consulta")
     role.add_argument("login")
     role.add_argument("papel", choices=ROLES)
@@ -97,6 +103,19 @@ def main(argv=None):
                 conn.execute("UPDATE users SET password_hash = ? WHERE id = ?", (encoded, user["id"]))
                 conn.execute("DELETE FROM tokens WHERE user_id = ?", (user["id"],))
             print("Senha redefinida; todas as sessões foram revogadas.")
+        elif args.command == "criar-usuario":
+            login = normalize_login({"login": args.login})
+            name = text_field({"nome": args.nome}, "nome")
+            encoded = hash_password(read_password(args.senha))
+            with connect(path) as conn, transaction(conn):
+                if args.fazenda:
+                    farms = conn.execute("SELECT id, nome FROM farms WHERE nome = ?", (args.fazenda,)).fetchall()
+                else:
+                    farms = conn.execute("SELECT id, nome FROM farms").fetchall()
+                if len(farms) != 1:
+                    raise ValueError("Informe --fazenda com o nome exato de uma fazenda existente.")
+                create_user(conn, farms[0]["id"], name, login, encoded, args.papel)
+            print("Usuário %s criado em '%s' como %s." % (login, farms[0]["nome"], args.papel))
         elif args.command == "definir-papel":
             login = normalize_login({"login": args.login})
             with connect(path) as conn, transaction(conn):

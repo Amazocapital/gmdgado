@@ -43,7 +43,8 @@ def normalize_login(body):
 
 
 def password_field(body, field="senha"):
-    return text_field(body, field, 8, 2 * 1024 * 1024, trim=False)
+    # mínimo de 6 por decisão do dono (senhas numéricas curtas); o limite de tentativas de login compensa
+    return text_field(body, field, 6, 2 * 1024 * 1024, trim=False)
 
 
 def device_field(body):

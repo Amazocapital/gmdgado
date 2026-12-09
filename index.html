@@ -773,19 +773,19 @@ const ACT={
    async o=>{try{await entrar(await api('auth/login',{...o,aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível entrar.'}},'Entrar')},
  convite(){sheet('Entrar com convite','Peça o código ao dono do confinamento e crie o seu próprio usuário e senha.',[
    {id:'convite',label:'Código de convite',type:'text',full:1,auto:'off'},{id:'nome',label:'Seu nome',type:'text',full:1},
-   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
-   async o=>{if(o.senha.length<8)return 'A senha precisa ter pelo menos 8 caracteres.';
+   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 6 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.senha.length<6)return 'A senha precisa ter pelo menos 6 caracteres.';
      try{await entrar(await api('auth/register',{...o,convite:o.convite.toUpperCase().replace(/\s/g,''),aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível criar o acesso.'}},'Criar acesso')},
  novaFazenda(){sheet('Novo confinamento','Para quem vai ser o dono. A chave de instalação é fornecida por quem administra o servidor.',[
    {id:'fazenda',label:'Nome do confinamento',type:'text',full:1},{id:'chave',label:'Chave de instalação',type:'password',full:1,raw:1,auto:'off'},{id:'nome',label:'Seu nome',type:'text',full:1},
-   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
-   async o=>{if(o.senha.length<8)return 'A senha precisa ter pelo menos 8 caracteres.';
+   {id:'login',label:'Usuário ou e-mail',type:'text',full:1,auto:'username'},{id:'senha',label:'Senha (mínimo 6 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.senha.length<6)return 'A senha precisa ter pelo menos 6 caracteres.';
      try{await entrar(await api('auth/register',{...o,aparelho:aparelho()}))}catch(e){return e.msg||'Não foi possível criar o confinamento.'}},'Criar')},
  comecar(d){comecar(d.modo);render();toast(d.modo==='limpo'?'Confinamento pronto para os primeiros lançamentos.':'Enviando os dados deste aparelho.')},
  sincronizar(){sync(true)},
  trocarSenha(){sheet('Trocar senha','Os outros aparelhos em que você entrou vão pedir a senha nova.',[
-   {id:'atual',label:'Senha atual',type:'password',full:1,raw:1,auto:'current-password'},{id:'nova',label:'Senha nova (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
-   async o=>{if(o.nova.length<8)return 'A senha nova precisa ter pelo menos 8 caracteres.';try{await api('auth/senha',o);toast('Senha trocada.')}catch(e){return e.msg||'Não foi possível trocar a senha.'}},'Trocar')},
+   {id:'atual',label:'Senha atual',type:'password',full:1,raw:1,auto:'current-password'},{id:'nova',label:'Senha nova (mínimo 6 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
+   async o=>{if(o.nova.length<6)return 'A senha nova precisa ter pelo menos 6 caracteres.';try{await api('auth/senha',o);toast('Senha trocada.')}catch(e){return e.msg||'Não foi possível trocar a senha.'}},'Trocar')},
  sair(){const p=pend();sheet('Sair da conta?',p?`Atenção: ${p} lançamento${p>1?'s':''} deste aparelho ainda não subi${p>1?'ram':'u'} para o servidor e não ser${p>1?'ão':'á'} enviado${p>1?'s':''} se você sair agora. Se puder, conecte à internet e sincronize antes.`:
    'Os dados do confinamento saem deste aparelho e continuam guardados no servidor. Para voltar, é só entrar de novo.',[],
    async()=>{if(Y.token)try{await api('auth/logout',{})}catch(e){}Y=Y0();saveY();const sim=S.sim;S=migrar(vazio());S.sim=sim;SH=snap();gravar();try{localStorage.removeItem('confinamento-antes-de-entrar')}catch(e){}falha='';rede=false},'Sair')},
