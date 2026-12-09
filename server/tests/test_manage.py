@@ -66,3 +66,20 @@ def test_backup_includes_committed_wal(database, tmp_path):
         backup = backup_database(database, tmp_path / "live-backup.sqlite3")
         with sqlite3.connect(str(backup)) as copied:
             assert copied.execute("SELECT nome FROM farms WHERE id = ?", ("farm",)).fetchone()[0] == "No WAL"
+
+
+def test_cli_criar_token_autentica_sem_senha(monkeypatch, database, capsys, client):
+    monkeypatch.setenv("GMD_DB", str(database))
+    assert main(["criar-fazenda", "Fazenda", "--dono-nome", "Ana", "--dono-login", "ana", "--senha", "senha1234"]) == 0
+    assert main(["criar-usuario", "robo", "--nome", "IA", "--senha", "senha1234"]) == 0
+    capsys.readouterr()
+    assert main(["criar-token", "robo", "--aparelho", "MCP"]) == 0
+    token = capsys.readouterr().out.strip()
+    assert len(token) >= 40 and "\n" not in token
+    response = client.post("/api/sync", json={"since": 0, "changes": []}, headers={"Authorization": "Bearer " + token})
+    assert response.status_code == 200 and response.json()["papel"] == "membro"
+    assert main(["listar-tokens"]) == 0
+    listing = capsys.readouterr().out
+    assert "robo | MCP" in listing and token not in listing
+    with pytest.raises(SystemExit):
+        main(["criar-token", "ninguem"])

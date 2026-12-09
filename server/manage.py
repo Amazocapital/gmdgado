@@ -3,11 +3,13 @@
 import argparse
 import getpass
 import sqlite3
+import time
 from pathlib import Path
 
 from fastapi import HTTPException
 
-from .auth import create_farm, create_user, hash_password, normalize_login, password_field, text_field
+from .auth import (create_farm, create_user, hash_password, issue_token, normalize_login, password_field,
+                   text_field)
 from .db import connect, db_path, init_db, transaction
 from .sync import ROLES
 
@@ -65,6 +67,10 @@ def main(argv=None):
     role = commands.add_parser("definir-papel", help="Muda o acesso de um usuário: dono, membro, tratador ou consulta")
     role.add_argument("login")
     role.add_argument("papel", choices=ROLES)
+    token = commands.add_parser("criar-token", help="Emite um token de acesso para integração (MCP, scripts) sem usar a senha")
+    token.add_argument("login")
+    token.add_argument("--aparelho", default="Integração", help="Rótulo que identifica a sessão")
+    commands.add_parser("listar-tokens", help="Lista as sessões ativas, sem mostrar os tokens")
     backup = commands.add_parser("backup", help="Cria backup consistente, inclusive com WAL ativo")
     backup.add_argument("destino")
     args = parser.parse_args(argv)
@@ -116,6 +122,24 @@ def main(argv=None):
                     raise ValueError("Informe --fazenda com o nome exato de uma fazenda existente.")
                 create_user(conn, farms[0]["id"], name, login, encoded, args.papel)
             print("Usuário %s criado em '%s' como %s." % (login, farms[0]["nome"], args.papel))
+        elif args.command == "criar-token":
+            login = normalize_login({"login": args.login})
+            device = text_field({"aparelho": args.aparelho}, "aparelho", 1, 120)
+            with connect(path) as conn, transaction(conn):
+                user = conn.execute("SELECT id FROM users WHERE login = ? AND ativo = 1", (login,)).fetchone()
+                if not user:
+                    raise ValueError("Login não encontrado ou inativo.")
+                value = issue_token(conn, user["id"], device)
+            # Só o token vai para a saída padrão, para poder ser gravado direto em arquivo; ele não é guardado em claro no banco.
+            print(value)
+        elif args.command == "listar-tokens":
+            with connect(path) as conn:
+                for row in conn.execute("""SELECT u.login, t.aparelho, t.criado_em, t.ultimo_uso FROM tokens t
+                                           JOIN users u ON u.id = t.user_id ORDER BY t.ultimo_uso DESC"""):
+                    print("%s | %s | criado %s | último uso %s" % (
+                        row["login"], row["aparelho"] or "-",
+                        time.strftime("%Y-%m-%d %H:%M", time.localtime(row["criado_em"] / 1000)),
+                        time.strftime("%Y-%m-%d %H:%M", time.localtime(row["ultimo_uso"] / 1000))))
         elif args.command == "definir-papel":
             login = normalize_login({"login": args.login})
             with connect(path) as conn, transaction(conn):

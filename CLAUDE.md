@@ -10,4 +10,5 @@
 - Cálculos ficam em `stats()`, `estoque()`, `dietaDe()` e `custoMedio()`. Depois de alterar, confira os números com os dados de exemplo.
 - Os valores de exemplo são fictícios e a interface diz isso. Não os apresente como preços reais.
 - Servidor em `server/` (FastAPI + SQLite, Python 3.10 na VM). Testes: `python -m pytest server/tests -q`.
+- MCP para IAs em `mcp-server/` (ferramentas `gmd_*`, veja o README de lá). Coleção, campo ou regra de carga e estoque que mudar no app precisa ser refletida nele. Para lançar dados em produção, use o MCP, não o banco direto.
 - Publicar na VM, criar domínio ou mexer no nginx só com pedido expresso do dono.

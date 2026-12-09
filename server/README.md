@@ -22,6 +22,8 @@ As variáveis são lidas na criação da aplicação; reinicie o serviço após 
 ```sh
 python -m server.manage listar
 python -m server.manage redefinir-senha alexandre
+python -m server.manage criar-token assistente --aparelho "MCP"   # token de integração; aparece uma única vez
+python -m server.manage listar-tokens                             # sessões ativas, sem mostrar os tokens
 python -m server.manage backup /var/backups/gmd-2026-12-09.sqlite3
 python -m pip install pytest httpx
 python -m pytest server/tests -q
