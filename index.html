@@ -420,6 +420,13 @@ function reconciliar(){const foto=()=>JSON.stringify(S.compras.filter(k=>k.carga
   S.compras=S.compras.filter(k=>!k.carga||viva.has(k.id));return foto()!==antes}
 // comprado e ainda não entregue, por item
 function aReceber(){const m={};S.negocios.forEach(g=>{if(g.obj==='insumo'&&g.tipo==='Compra'&&g.status==='aberto'){const x=negInfo(g);if(x.saldo>0)m[g.i]=(m[g.i]||0)+x.saldo}});return m}
+// compras em aberto com saldo: aparecem em Lotes (gado), no Estoque (insumos) e no Resumo, antes de qualquer carga chegar
+const aChegar=gado=>S.negocios.filter(g=>g.tipo==='Compra'&&g.status==='aberto'&&(gado==null||(g.obj==='gado')===gado)).map(g=>({g,x:negInfo(g)})).filter(o=>o.x.saldo>0)
+  .sort((a,b)=>(a.g.entrega||'9999')<(b.g.entrega||'9999')?-1:1);
+const chegarLista=L=>`<div class="card"><div class="list">${L.map(({g,x})=>`<div><span><span class="pill ${x.atrasado?'bad':g.entrega===HOJE?'warn':''}">${x.atrasado?'atrasado':g.entrega?dm(g.entrega):'sem data'}</span> ${esc(x.nome)} · <b>${x.f(x.saldo)}</b><br>
+   <span class="sub">${esc(g.parte)}${x.gado?' · cerca de '+n(g.peso)+' kg':''}${x.via?' · '+x.f(x.via)+' a caminho':''}</span></span>
+   <span class="num cst">${x.preco}<br><button class="link" data-act="abrirNeg" data-id="${g.id}">abrir negócio</button></span></div>`).join('')}</div>
+  <div class="sub">${L.some(o=>o.x.gado)?'O gado vira lote quando a carga chega: abra o negócio e toque em "Nova carga". ':''}${L.some(o=>!o.x.gado)?'O insumo entra no estoque quando a carga chega, com o peso real.':''}</div></div>`;
 function contrato(g){const x=negInfo(g),c=S.cfg,L='______________________________',eu=[c.nome||L,c.doc||L],ele=[g.parte,g.doc||L],[vend,comp]=x.compra?[ele,eu]:[eu,ele];
   const qtd=x.gado?`${n(g.cab)} cabeças de ${g.desc||'gado bovino'}, com peso médio estimado de ${n(g.peso)} kg por cabeça`
     :`${n(g.qt,g.qt%1?2:0)} ${embTxt(g,g.qt!==1)} de ${x.nome}${x.it.un==='kg'&&+g.emb!==1?`, equivalentes a ${n(x.tot)} kg`:''}`;
@@ -551,6 +558,7 @@ resumo(){
   <a class="btn cst" href="#simular">Simular uma compra de gado</a>
   <h3>Precisa de atenção</h3>
   ${al.length?al.map(a=>`<div class="alert ${a[0]==='bad'?'bad':''}">${esc(a[1])}</div>`).join(''):'<div class="sub">Nada pendente hoje.</div>'}
+  ${(L=>L.length?'<h3>Comprado, a chegar</h3>'+chegarLista(L):'')(aChegar())}
   <h3>Ocupação das baias</h3>
   <div class="card">${S.baias.map(b=>{const c=A.filter(l=>l.baia===b.id).reduce((a,l)=>a+stats(l).cab,0);
     return `<div><div class="row"><span>${esc(b.nome)} <button class="link" data-act="editar" data-col="baias" data-id="${b.id}" style="font-size:13px;font-weight:500">editar</button></span><span class="num sub">${c} / ${b.cap}</span></div><div class="bar"><i style="width:${Math.min(100,c/b.cap*100)}%"></i></div></div>`}).join('')}
@@ -560,9 +568,10 @@ resumo(){
 
 lotes(){
   if(ui.lote){const l=S.lotes.find(x=>x.id===ui.lote);if(l)return V.lote(l)}
-  const enc=S.lotes.filter(l=>l.status!=='ativo');
+  const enc=S.lotes.filter(l=>l.status!=='ativo'),ch=aChegar(true);
   return `<div class="row"><h2>Lotes</h2><button class="btn pri" data-act="novoLote">Novo lote</button></div>
   ${ativos().map(loteCard).join('')||'<div class="sub">Nenhum lote ativo.</div>'}
+  ${ch.length?`<h3>Gado comprado, a chegar · ${n(ch.reduce((a,o)=>a+o.x.saldo,0))} cab</h3>`+chegarLista(ch):''}
   ${enc.length?'<h3>Encerrados</h3>'+enc.map(loteCard).join(''):''}`},
 
 lote(l){const s=stats(l),b=baia(l.baia);
@@ -639,6 +648,7 @@ compras(){
     <div class="bar"><i style="width:${e.comp?Math.max(0,Math.min(100,e.kg/e.comp*100)):0}%"></i></div></div>`;
   return `<h2>Estoque e compras</h2>
   <div class="acts"><button class="btn pri" data-act="comprarInsumo">Entrada de alimento</button><button class="btn pri" data-act="comprarItem">Entrada de medicamento ou outro</button><button class="btn" data-act="saida">Saída de estoque</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button><button class="btn" data-act="novoInsumo">Novo item de estoque</button><a class="btn" href="#negocios">Negócios e cargas</a><a class="btn" href="#silagem">Silagem por silo</a></div>
+  ${(L=>L.length?'<h3>Insumos comprados, a receber</h3>'+chegarLista(L):'')(aChegar(false))}
   <h3>Posição geral dos insumos</h3>
   <div class="kv"><div><b>${rs(comprado)}</b><span>comprado ou produzido</span></div><div><b>${rs(usado)}</b><span>usado e alocado</span></div><div><b>${rs(emEst)}</b><span>parado em estoque</span></div></div>
   <div class="sub">Só o que sai do estoque vira custo. O que foi comprado e não foi usado continua aqui, com o seu valor, e não pesa em nenhum lote.</div>
