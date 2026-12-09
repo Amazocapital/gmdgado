@@ -16,8 +16,7 @@ Com sincronização (aplicativo + API na mesma porta), a partir da raiz:
 python -m uvicorn server.app:app --port 8765
 ```
 
-e acesse `http://localhost:8765`. Sem o servidor (`python -m http.server 8765` ou abrindo o arquivo), o aplicativo
-funciona no modo "só neste aparelho".
+e acesse `http://localhost:8765`. Sem o servidor não é possível entrar: o login é obrigatório.
 
 Instalar no celular: Android (Chrome) menu ⋮ > "Instalar aplicativo"; iPhone (Safari) Compartilhar > "Adicionar à Tela de Início".
 A instalação e o uso offline exigem HTTPS (ou `localhost`).
@@ -42,7 +41,7 @@ ali primeiro, por isso funciona sem internet.
 
 ## Sincronização
 
-- Sem conta: modo "só neste aparelho", com os dados de exemplo.
+- Login obrigatório: sem conta ativa no aparelho, a única tela é a de entrada (`telaEntrar()`); não há mais modo "só neste aparelho". Ao sair, os dados do confinamento são apagados do aparelho.
 - Com conta (tela Conta): login por pessoa; todos os membros veem o mesmo confinamento. O dono recebe um código de convite
   para a equipe. Criar um confinamento novo exige a chave de instalação do servidor (`GMD_SETUP_KEY`).
 - Estado da sincronização em `Y` (chave `confinamento-sync`): token, usuário, confinamento, última revisão recebida (`rev`)

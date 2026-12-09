@@ -136,6 +136,10 @@ details.card{display:block}details.card summary{cursor:pointer;font-weight:600;m
 body.sc .cst{display:none!important}
 body.ro [data-act="excluir"],body.ro [data-act="editar"],body.ro [data-act="excluirParcial"]{display:none!important}
 .links{white-space:nowrap}
+body.gate nav,body.gate #chip{display:none}
+.gate .wrap{max-width:440px}
+.entrar{align-items:center;text-align:center;gap:6px;padding:8px 0 2px}
+.entrar img{width:84px;height:84px;border-radius:20px;box-shadow:var(--shadow)}
 .code{font:700 30px/1 var(--disp);letter-spacing:.18em;font-variant-numeric:tabular-nums;user-select:all}
 </style>
 <main><div class="wrap" id="view"></div></main>
@@ -235,7 +239,7 @@ function base(){const E=exemplo();return{cfg:E.cfg,baias:E.baias,insumos:E.insum
 const vazio=()=>({...base(),baias:[],insumos:[],dietas:[]});
 let S;
 try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
-if(!S||!S.lotes)S=exemplo();
+if(!S||!S.lotes)S=vazio(); // sem conta o aparelho não mostra nada; exemplo() fica para testes
 // converte dados salvos por versões anteriores
 function migrar(S){
   if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
@@ -301,7 +305,7 @@ async function sync(manual){
     else if(manual===true)toast(e.msg)}
   ocup=false;rede=!!(erro&&erro.rede);falha=erro&&!erro.rede&&erro.status!==401&&erro.status!==403?erro.msg:'';chip();
   if(!erro&&manual===true)toast('Tudo sincronizado.');
-  if(mud||rota()==='conta')renderSeguro()}
+  if(mud||fechado()||rota()==='conta')renderSeguro()}
 function chip(){const el=document.getElementById('chip'),p=pend();let st,tx;
   if(!Y.farm){st='local';tx='Só neste aparelho'}
   else if(!Y.token){st='err';tx='Entrar de novo'}
@@ -617,11 +621,7 @@ mais(){const it=(h,ic,t,s)=>`<a href="#${h}"><span class="ic">${IC[ic]}</span><s
    ${it('conta','conta','Conta e sincronização',Y.farm?esc(Y.farm.nome)+' · '+esc(Y.user?Y.user.nome:''):'Entrar, convidar a equipe e instalar no celular')}</div>`},
 
 conta(){
-  const inst=standalone()?'':`<h3>Instalar no celular</h3><div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
-    /iPhone|iPad|iPod/.test(navigator.userAgent)?'No iPhone: abra este endereço no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O aplicativo passa a abrir pelo ícone e funciona sem internet.':
-    'No Android: no menu do Chrome (⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial". No iPhone: pelo Safari, Compartilhar e "Adicionar à Tela de Início". Depois de instalado, funciona sem internet.'}</div>
-    ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}
-    ${location.protocol==='https:'&&!/iPhone|iPad|iPod/.test(navigator.userAgent)?'<a class="btn" href="confinamento.apk">Baixar o aplicativo Android (APK)</a><div class="sub">Abra este link no celular Android. Ao instalar, o Android pede para permitir a instalação por esta fonte.</div>':''}</div>`;
+  const inst=instCard();
   if(!Y.farm||!Y.token)return `<h2>Conta e sincronização</h2>
    ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para enviar ${pend()?`os ${pend()} lançamentos que estão guardados neste aparelho`:'e receber os lançamentos'}.</div>`:''}
    <div class="card"><div class="sub">Com a conta, todo mundo da equipe vê o mesmo confinamento. O aplicativo continua funcionando sem internet: o que for lançado offline sobe sozinho quando a conexão voltar.</div>
@@ -647,6 +647,32 @@ conta(){
      <div class="acts"><button class="btn" data-act="copiarConvite">Copiar código</button><button class="btn" data-act="novoConvite">Gerar código novo</button></div>`:'<div class="sub">O código de convite aparece quando houver internet.</div>'}</div>`:''}
    ${inst}`}
 };
+function instCard(){return standalone()?'':`<h3>Instalar no celular</h3><div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
+    /iPhone|iPad|iPod/.test(navigator.userAgent)?'No iPhone: abra este endereço no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O aplicativo passa a abrir pelo ícone e funciona sem internet.':
+    'No Android: no menu do Chrome (⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial". No iPhone: pelo Safari, Compartilhar e "Adicionar à Tela de Início". Depois de instalado, funciona sem internet.'}</div>
+    ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}
+    ${location.protocol==='https:'&&!/iPhone|iPad|iPod/.test(navigator.userAgent)?'<a class="btn" href="confinamento.apk">Baixar o aplicativo Android (APK)</a><div class="sub">Abra este link no celular Android. Ao instalar, o Android pede para permitir a instalação por esta fonte.</div>':''}</div>`}
+// sem conta ativa neste aparelho, a única tela é a de entrada: ninguém vê nem lança nada antes de se identificar
+const fechado=()=>!Y.farm||!Y.token;
+function telaEntrar(){const p=pend();
+  return `<div class="entrar"><img src="icons/icon-192.png" alt="" width="84" height="84"><h2>Controle de Confinamento</h2><div class="sub">Entre com o seu usuário e a sua senha.</div></div>
+  ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para continuar${p?`. ${p} lançamento${p>1?'s':''} guardado${p>1?'s':''} neste aparelho sobe${p>1?'m':''} assim que você entrar`:''}.</div>`:''}
+  <form class="card" id="login-f" novalidate>
+   <label>Usuário ou e-mail<input name="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${Y.farm&&Y.user?esc(Y.user.login):''}"></label>
+   <label>Senha<input name="senha" type="password" autocomplete="current-password"></label>
+   <div class="neg" id="login-e" role="alert" style="font-size:14px;min-height:1em"></div>
+   <button class="btn pri" type="submit">Entrar</button>
+   <div class="sub">Precisa de internet só para entrar. Depois o aplicativo abre direto e funciona sem conexão.</div></form>
+  ${Y.farm?'<button class="link" data-act="sair">Usar outra conta neste aparelho</button>':`<div class="card"><div class="sub">Primeira vez aqui?</div>
+   <button class="btn" data-act="convite">Tenho um código de convite</button><button class="btn" data-act="novaFazenda">Criar um confinamento novo</button>
+   <div class="sub">O código de convite é passado pelo dono do confinamento. Sem usuário e senha não é possível ver nem lançar nada.</div></div>`}
+  ${instCard()}`}
+async function entrarForm(f){const b=f.querySelector('button[type="submit"]'),er=document.getElementById('login-e');if(b.disabled)return;
+  if(!f.login.value.trim()||!f.senha.value){er.textContent='Preencha o usuário e a senha.';return}
+  b.disabled=true;b.textContent='Entrando…';er.textContent='';
+  try{await entrar(await api('auth/login',{login:f.login.value.trim(),senha:f.senha.value,aparelho:aparelho()}));const h=Y.novo?'conta':'resumo';if(rota()!==h&&location.hash.slice(1)!==h)location.hash=h;save();render();entrada()}
+  catch(x){er.textContent=x.msg||'Não foi possível entrar.';b.disabled=false;b.textContent='Entrar'}}
+document.addEventListener('submit',e=>{if(e.target.id==='login-f'){e.preventDefault();entrarForm(e.target)}});
 const IC={resumo:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z"/>',lotes:'<path d="M3 12V4h8l10 10-8 8z"/><circle cx="7.5" cy="8.5" r="1.4"/>',
   trato:'<path d="M3 10h18l-2 9H5z"/><path d="M8 10V7M12 10V4M16 10V7"/>',compras:'<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>',
   mais:'<circle cx="5" cy="12" r="1.3"/><circle cx="12" cy="12" r="1.3"/><circle cx="19" cy="12" r="1.3"/>',sanidade:'<path d="M12 3l8 3v6c0 5-3.5 8-8 9-4.5-1-8-4-8-9V6z"/><path d="M12 9v6M9 12h6"/>',
@@ -664,7 +690,8 @@ function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)&&!(semCu
 function render(){const r=rota(),aba=ABAS.some(a=>a[0]===r)?r:'mais',pp=papel();pendR=false;
   document.body.classList.toggle('sc',semCusto());document.body.classList.toggle('ro',soLe());
   if(navDe!==pp){navDe=pp;document.getElementById('nav').innerHTML=ABAS.filter(a=>!(semCusto()&&FECHADAS.includes(a[0]))).map(a=>`<a href="#${a[0]}"><span class="ic">${IC[a[0]]}</span>${a[1]}</a>`).join('')}
-  document.getElementById('view').innerHTML=V[r]();
+  document.body.classList.toggle('gate',fechado());
+  document.getElementById('view').innerHTML=fechado()?telaEntrar():V[r]();
   document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+aba?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
 // o que chega do servidor não redesenha a tela enquanto a pessoa está digitando
 const editando=()=>{const a=document.activeElement;return sh.classList.contains('on')||!!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.closest('#view'))};
@@ -760,8 +787,8 @@ const ACT={
    {id:'atual',label:'Senha atual',type:'password',full:1,raw:1,auto:'current-password'},{id:'nova',label:'Senha nova (mínimo 8 caracteres)',type:'password',full:1,raw:1,auto:'new-password'}],
    async o=>{if(o.nova.length<8)return 'A senha nova precisa ter pelo menos 8 caracteres.';try{await api('auth/senha',o);toast('Senha trocada.')}catch(e){return e.msg||'Não foi possível trocar a senha.'}},'Trocar')},
  sair(){const p=pend();sheet('Sair da conta?',p?`Atenção: ${p} lançamento${p>1?'s':''} deste aparelho ainda não subi${p>1?'ram':'u'} para o servidor e não ser${p>1?'ão':'á'} enviado${p>1?'s':''} se você sair agora. Se puder, conecte à internet e sincronize antes.`:
-   'Este aparelho deixa de sincronizar. Para voltar, é só entrar de novo.',[],
-   async()=>{if(Y.token)try{await api('auth/logout',{})}catch(e){}Y=Y0();saveY();SH=snap();falha='';rede=false},'Sair')},
+   'Os dados do confinamento saem deste aparelho e continuam guardados no servidor. Para voltar, é só entrar de novo.',[],
+   async()=>{if(Y.token)try{await api('auth/logout',{})}catch(e){}Y=Y0();saveY();const sim=S.sim;S=migrar(vazio());S.sim=sim;SH=snap();gravar();try{localStorage.removeItem('confinamento-antes-de-entrar')}catch(e){}falha='';rede=false},'Sair')},
  copiarConvite(d,b){try{navigator.clipboard.writeText(Y.me.convite).then(()=>{b.textContent='Código copiado'},()=>toast('Selecione o código e copie.'))}catch(e){toast('Selecione o código e copie.')}},
  novoConvite(){sheet('Gerar código novo?','O código atual deixa de valer. Quem já entrou continua com acesso.',[],
    async()=>{try{const r=await api('farm/convite',{});Y.me={...(Y.me||{}),convite:r.convite};saveY()}catch(e){return e.msg}},'Gerar')},
@@ -851,7 +878,7 @@ addEventListener('offline',chip);
 // ao voltar para o aplicativo: confere se o dia virou e busca o que os outros lançaram
 document.addEventListener('visibilitychange',()=>{if(document.hidden)return;const h=iso(new Date());if(h!==HOJE){HOJE=h;setHoje();renderSeguro()}sync()});
 setInterval(()=>{if(!document.hidden)sync()},30000);
-addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(rota()==='conta')renderSeguro()});
+addEventListener('beforeinstallprompt',e=>{e.preventDefault();instalar=e;if(fechado()||rota()==='conta')renderSeguro()});
 addEventListener('appinstalled',()=>{instalar=null;toast('Aplicativo instalado.')});
 if('serviceWorker' in navigator&&/^https?:$/.test(location.protocol))navigator.serviceWorker.register('sw.js').catch(()=>{});
 sync();
