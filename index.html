@@ -1,0 +1,400 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Controle de Confinamento</title>
+<meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, compras de milho, proteinado e outros insumos com estoque e custo médio, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600&family=Barlow+Condensed:wght@500;600;700&display=swap">
+<style>
+/* Plano: app de curral, uma coluna de celular, números grandes em fonte condensada, barra inferior fixa. */
+:root{--bg:#eef1ec;--card:#fff;--ink:#16231c;--mute:#5d6b62;--line:#d5dbd4;--acc:#b5730f;--acc-ink:#fff;--ok:#2c7a4b;--warn:#b8860b;--bad:#b23a2e;--soft:#e3e8e1;
+--disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif;color-scheme:light}
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#111813;--card:#1a231d;--ink:#e8ede8;--mute:#9aa79e;--line:#2c3830;--acc:#e0a13a;--acc-ink:#1a1305;--ok:#5fbd84;--warn:#e0b548;--bad:#e8776a;--soft:#232e27;color-scheme:dark}}
+:root[data-theme="dark"]{--bg:#111813;--card:#1a231d;--ink:#e8ede8;--mute:#9aa79e;--line:#2c3830;--acc:#e0a13a;--acc-ink:#1a1305;--ok:#5fbd84;--warn:#e0b548;--bad:#e8776a;--soft:#232e27;color-scheme:dark}
+*{box-sizing:border-box}html,body{height:100%;margin:0}
+body{background:var(--bg);color:var(--ink);font:400 16px/1.4 var(--body);display:flex;flex-direction:column}
+button,input,select{font:inherit;color:inherit}
+:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px 16px;background:var(--ink);color:var(--bg)}
+header h1{font:600 22px/1 var(--disp);letter-spacing:.04em;text-transform:uppercase;margin:0}
+header small{font-size:12px;opacity:.75;display:block;margin-top:3px}
+.badge{font-size:12px;border:1px solid currentColor;border-radius:99px;padding:3px 9px;opacity:.85;white-space:nowrap}
+</style>
+<header>
+  <div><h1>Confinamento</h1><small id="hoje"></small></div>
+  <span class="badge" title="Os lançamentos ficam gravados neste navegador">Dados de exemplo · salvo neste aparelho</span>
+</header>
+
+<style>
+main{flex:1;overflow-y:auto;padding:16px;-webkit-overflow-scrolling:touch}
+.wrap{max-width:720px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+h2{font:600 24px/1.1 var(--disp);letter-spacing:.02em;margin:4px 0 0;text-wrap:balance}
+h3{font:600 13px/1 var(--body);letter-spacing:.08em;text-transform:uppercase;color:var(--mute);margin:6px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:14px;display:flex;flex-direction:column;gap:10px}
+.row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
+.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+@media(min-width:560px){.tiles{grid-template-columns:repeat(4,1fr)}}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px}
+.tile b{display:block;font:700 30px/1 var(--disp);font-variant-numeric:tabular-nums}
+.tile span{font-size:13px;color:var(--mute)}
+.kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
+.kv div{background:var(--soft);border-radius:8px;padding:8px}
+.kv b{display:block;font:600 20px/1.1 var(--disp);font-variant-numeric:tabular-nums}
+.kv span{font-size:12px;color:var(--mute)}
+.name{font:600 19px/1.1 var(--disp)}
+.sub{font-size:13px;color:var(--mute)}
+.pill{font-size:12px;font-weight:600;border-radius:99px;padding:2px 9px;background:var(--soft);white-space:nowrap}
+.pill.ok{color:var(--ok)}.pill.warn{color:var(--warn)}.pill.bad{color:var(--bad)}
+.alert{border-left:4px solid var(--warn);background:var(--card);border-radius:6px;padding:9px 12px;font-size:14px}
+.alert.bad{border-color:var(--bad)}
+.bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;display:flex}
+.bar i{display:block;height:100%;background:var(--acc)}
+.bar i.a{background:var(--acc)}.bar i.b{background:var(--ok)}.bar i.c{background:var(--mute)}
+.btn{border:1px solid var(--line);background:var(--card);border-radius:8px;padding:10px 14px;font-weight:600;cursor:pointer;min-height:44px}
+.btn.pri{background:var(--acc);border-color:var(--acc);color:var(--acc-ink)}
+.btn.sm{min-height:36px;padding:6px 10px;font-size:14px}
+.link{background:none;border:0;color:var(--acc);font-weight:600;cursor:pointer;padding:6px 0}
+input,select{background:var(--card);border:1px solid var(--line);border-radius:8px;padding:10px;min-height:44px;width:100%}
+label{font-size:13px;color:var(--mute);display:flex;flex-direction:column;gap:4px}
+.chips{display:flex;gap:6px}
+.chips button{flex:1;min-height:40px;border:1px solid var(--line);background:var(--card);border-radius:8px;font:600 17px var(--disp);cursor:pointer}
+.chips button[aria-pressed="true"]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.list{display:flex;flex-direction:column}
+.list>div{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-top:1px solid var(--line);font-size:14px}
+.list>div:first-child{border-top:0}
+.num{font-variant-numeric:tabular-nums;white-space:nowrap}
+.legend{display:flex;gap:12px;flex-wrap:wrap;font-size:12px;color:var(--mute)}
+.legend i{display:inline-block;width:9px;height:9px;border-radius:2px;margin-right:4px}
+.pos{color:var(--ok)}.neg{color:var(--bad)}
+svg.spark{width:100%;height:90px;display:block}
+</style>
+<main><div class="wrap" id="view"></div></main>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(6,1fr);background:var(--card);border-top:1px solid var(--line)}
+nav a{padding:10px 2px 12px;text-align:center;text-decoration:none;color:var(--mute);font:600 12px var(--body);border-top:3px solid transparent}
+nav a[aria-current="page"]{color:var(--ink);border-top-color:var(--acc)}
+</style>
+<nav aria-label="Seções">
+  <a href="#resumo">Resumo</a><a href="#lotes">Lotes</a><a href="#trato">Trato</a><a href="#sanidade">Sanidade</a><a href="#compras">Compras</a><a href="#custos">Custos</a>
+</nav>
+
+<style>
+#sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-end;justify-content:center;z-index:5}
+#sheet.on{display:flex}
+#sheet form{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:14px 14px 0 0;padding:18px 16px;display:flex;flex-direction:column;gap:12px}
+#sheet .grid{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+#sheet .err{color:var(--bad);font-size:14px;min-height:1em}
+</style>
+<div id="sheet" role="dialog" aria-modal="true" aria-labelledby="sheet-t">
+  <form id="sheet-f" novalidate>
+    <h2 id="sheet-t"></h2><p class="sub" id="sheet-d" style="margin:0"></p>
+    <div class="grid" id="sheet-g"></div><div class="err" id="sheet-e"></div>
+    <div class="row"><button type="button" class="btn" id="sheet-x">Cancelar</button><button class="btn pri" id="sheet-ok">Salvar</button></div>
+  </form>
+</div>
+
+<script>
+// ---------- datas e formato ----------
+const iso=d=>{const z=new Date(d.getTime()-d.getTimezoneOffset()*6e4);return z.toISOString().slice(0,10)};
+const HOJE=iso(new Date());
+const addD=(s,n)=>{const d=new Date(s+'T12:00:00');d.setDate(d.getDate()+n);return iso(d)};
+const diff=(a,b)=>Math.round((new Date(b+'T12:00:00')-new Date(a+'T12:00:00'))/864e5);
+const n=(v,d=0)=>isFinite(v)?v.toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d}):'–';
+const rs=(v,d=0)=>isFinite(v)?'R$ '+n(v,d):'–';
+const dm=s=>s.slice(8)+'/'+s.slice(5,7);
+const esc=s=>String(s).replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
+const uid=()=>Math.random().toString(36).slice(2,9);
+
+// ---------- dados ----------
+const KEY='confinamento-v1';
+function exemplo(){
+  const S={cfg:{precoVenda:330,rend:54,diaria:1.8,alvoMS:2.3},
+    baias:[{id:'b1',nome:'Baia 1',cap:120},{id:'b2',nome:'Baia 2',cap:120},{id:'b3',nome:'Baia 3',cap:100},{id:'b4',nome:'Baia 4',cap:100}],
+    insumos:[{id:'si',nome:'Silagem de milho',ms:33},{id:'mi',nome:'Milho moído',ms:88},{id:'nu',nome:'Proteinado / núcleo',ms:90}],
+    dietas:[{id:'ad',nome:'Adaptação',comp:[{i:'si',p:60},{i:'mi',p:30},{i:'nu',p:10}]},{id:'cr',nome:'Crescimento',comp:[{i:'si',p:45},{i:'mi',p:43},{i:'nu',p:12}]},{id:'te',nome:'Terminação',comp:[{i:'si',p:30},{i:'mi',p:58},{i:'nu',p:12}]}],
+    compras:[{id:uid(),i:'si',data:addD(HOJE,-85),t:400,valor:128000,forn:'Produção própria (custo)'},
+      {id:uid(),i:'mi',data:addD(HOJE,-80),t:37,valor:37740,forn:'Carreta, Cerealista A'},{id:uid(),i:'mi',data:addD(HOJE,-50),t:37,valor:38850,forn:'Carreta, Cerealista A'},{id:uid(),i:'mi',data:addD(HOJE,-22),t:37,valor:39960,forn:'Carreta, Cerealista B'},
+      {id:uid(),i:'nu',data:addD(HOJE,-80),t:14,valor:40600,forn:'Nutrição C'},{id:uid(),i:'nu',data:addD(HOJE,-35),t:14,valor:41300,forn:'Nutrição C'}],
+    despesas:[{id:uid(),data:addD(HOJE,-30),desc:'Diesel e manutenção do vagão',valor:3900}],
+    lotes:[
+      {id:'l1',nome:'Nelore 01',baia:'b1',entrada:addD(HOJE,-78),cab:112,pesoEnt:372,precoCompra:335,dieta:'te',status:'ativo'},
+      {id:'l2',nome:'Cruzado Angus',baia:'b2',entrada:addD(HOJE,-45),cab:96,pesoEnt:398,precoCompra:345,dieta:'te',status:'ativo'},
+      {id:'l3',nome:'Nelore 03',baia:'b3',entrada:addD(HOJE,-12),cab:88,pesoEnt:355,precoCompra:338,dieta:'ad',status:'ativo'}],
+    pesagens:[{id:uid(),lote:'l1',data:addD(HOJE,-48),peso:418},{id:uid(),lote:'l1',data:addD(HOJE,-18),peso:466},{id:uid(),lote:'l2',data:addD(HOJE,-15),peso:447}],
+    tratos:[],leituras:[],sanidade:[]};
+  S.lotes.forEach(l=>{
+    const dias=diff(l.entrada,HOJE);
+    for(let i=0;i<dias;i++){
+      const dieta=i<14?'ad':(i<35?'cr':'te'),ms=dietaDe(S,dieta).ms;
+      const kg=Math.round(l.cab*(l.pesoEnt+1.5*i)*.023/(ms/100)*(.97+.06*((i*37%10)/10)));
+      S.tratos.push({id:uid(),lote:l.id,data:addD(l.entrada,i),kg,dieta});
+    }
+    S.sanidade.push({id:uid(),lote:l.id,data:l.entrada,tipo:'Vacina',produto:'Clostridioses + vermífugo (entrada)',cab:l.cab,custo:l.cab*14});
+    S.leituras.push({lote:l.id,data:addD(HOJE,-1),nota:l.id==='l2'?3:1});
+  });
+  S.tratos.push({id:uid(),lote:'l1',data:HOJE,kg:820,dieta:'te'});
+  S.sanidade.push({id:uid(),lote:'l1',data:addD(HOJE,-40),tipo:'Tratamento',produto:'Pneumonia: antibiótico',cab:3,custo:186});
+  S.sanidade.push({id:uid(),lote:'l1',data:addD(HOJE,-31),tipo:'Morte',produto:'Timpanismo',cab:1,custo:0});
+  S.sanidade.push({id:uid(),lote:'l2',data:addD(HOJE,-20),tipo:'Tratamento',produto:'Casco: curativo',cab:2,custo:74});
+  return S;
+}
+let S;
+try{S=JSON.parse(localStorage.getItem(KEY))}catch(e){}
+if(!S||!S.lotes)S=exemplo();
+if(!S.insumos){const E=exemplo();S.insumos=E.insumos;S.compras=E.compras;S.despesas=E.despesas;
+  S.dietas.forEach(d=>{const e=E.dietas.find(x=>x.id===d.id);if(e&&!d.comp)d.comp=e.comp})}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch(e){}};
+let ui={lote:null};
+
+// ---------- cálculos ----------
+const baia=id=>S.baias.find(b=>b.id===id)||{nome:'Sem baia',cap:0};
+function custoMedio(S,id){let kg=0,v=0;S.compras.forEach(c=>{if(c.i===id){kg+=c.t*1000;v+=c.valor}});return kg?v/kg:0}
+function dietaDe(S,id){const d=S.dietas.find(x=>x.id===id);if(!d)return{nome:'–',ms:65,custo:1};
+  if(!d.comp||!d.comp.length)return d;let ms=0,custo=0;
+  d.comp.forEach(c=>{const i=S.insumos.find(x=>x.id===c.i);if(i){ms+=c.p/100*i.ms;custo+=c.p/100*custoMedio(S,i.id)}});return{...d,ms,custo}}
+const dieta=id=>dietaDe(S,id);
+const insumo=id=>S.insumos.find(i=>i.id===id)||{nome:'–',ms:0};
+function estoque(){const de=addD(HOJE,-7);return S.insumos.map(i=>{
+  const comp=S.compras.filter(c=>c.i===i.id).reduce((a,c)=>a+c.t*1000,0);let cons=0,c7=0;
+  S.tratos.forEach(t=>{const d=S.dietas.find(x=>x.id===t.dieta),c=d&&d.comp&&d.comp.find(x=>x.i===i.id);if(!c)return;
+    const k=t.kg*c.p/100;cons+=k;if(t.data>=de&&t.data<HOJE)c7+=k});
+  const kg=comp-cons,dia=c7/7;return{i,comp,cons,kg,dia,dias:dia>0?kg/dia:Infinity,custo:custoMedio(S,i.id)*1000}})}
+const cabDias=l=>l.cab*Math.max(1,diff(l.entrada,l.status==='ativo'?HOJE:(l.saida||HOJE)));
+const ativos=()=>S.lotes.filter(l=>l.status==='ativo');
+function stats(l){
+  const fim=l.status==='ativo'?HOJE:(l.saida||HOJE);
+  const mortes=S.sanidade.filter(e=>e.lote===l.id&&e.tipo==='Morte').reduce((a,e)=>a+e.cab,0);
+  const cab=l.cab-mortes, dias=Math.max(1,diff(l.entrada,fim));
+  const pes=S.pesagens.filter(p=>p.lote===l.id).sort((a,b)=>a.data<b.data?-1:1);
+  const ult=pes.length?pes[pes.length-1]:{data:l.entrada,peso:l.pesoEnt};
+  const dPes=diff(l.entrada,ult.data);
+  const gmd=pes.length&&dPes>0?(ult.peso-l.pesoEnt)/dPes:null;
+  const pesoAtual=ult.peso+(gmd??1.4)*Math.max(0,diff(ult.data,fim));
+  const tr=S.tratos.filter(t=>t.lote===l.id);
+  let alim=0,msTot=0;const dset=new Set();
+  tr.forEach(t=>{const d=dieta(t.dieta);alim+=t.kg*d.custo;msTot+=t.kg*d.ms/100;dset.add(t.data)});
+  const cms=dset.size?msTot/(cab*dset.size):0, pv=cms/((l.pesoEnt+pesoAtual)/2)*100;
+  const san=S.sanidade.filter(e=>e.lote===l.id).reduce((a,e)=>a+e.custo,0);
+  const oper=S.cfg.diaria*cab*dias;
+  const ger=S.despesas.reduce((a,d)=>a+d.valor,0)*cabDias(l)/S.lotes.reduce((a,x)=>a+cabDias(x),0);
+  const arrEnt=l.pesoEnt*.5/15, arrAtual=pesoAtual*S.cfg.rend/100/15;
+  const arrProd=(arrAtual-arrEnt)*cab, custo=alim+san+oper+ger;
+  const compra=arrEnt*l.precoCompra*l.cab, receita=arrAtual*S.cfg.precoVenda*cab;
+  const d=dieta(l.dieta);
+  const previsto=cab*pesoAtual*S.cfg.alvoMS/100/(d.ms/100);
+  const hojeKg=tr.filter(t=>t.data===HOJE).reduce((a,t)=>a+t.kg,0);
+  return {cab,mortes,dias,pes,ult,gmd,pesoAtual,alim,san,oper,ger,custo,cms,pv,arrProd,custoArr:arrProd>0?custo/arrProd:NaN,
+    compra,receita,margem:receita-compra-custo,previsto,hojeKg,semPesar:diff(ult.data,fim),estimado:diff(ult.data,fim)>0};
+}
+function alertas(){
+  const out=[];
+  ativos().forEach(l=>{const s=stats(l),b=baia(l.baia);
+    if(s.semPesar>30)out.push(['warn',`${l.nome}: ${s.semPesar} dias sem pesagem. O peso atual é estimativa.`]);
+    if(s.hojeKg<s.previsto*.5)out.push(['warn',`${l.nome}: trato de hoje em ${n(s.hojeKg)} de ${n(s.previsto)} kg previstos.`]);
+    const le=S.leituras.find(x=>x.lote===l.id&&x.data===addD(HOJE,-1));
+    if(le&&le.nota>=3)out.push(['bad',`${l.nome}: leitura de cocho ${le.nota} ontem. Sobra alta, reduzir o fornecimento.`]);
+    if(b.cap&&s.cab>b.cap)out.push(['bad',`${b.nome}: ${s.cab} cabeças para capacidade de ${b.cap}.`]);
+  });
+  estoque().forEach(e=>{if(e.kg<0)out.push(['bad',`${e.i.nome}: estoque negativo. Falta lançar alguma compra.`]);
+    else if(e.dias<10)out.push(['bad',`${e.i.nome}: estoque para ${n(e.dias)} dias (${n(e.kg/1000,1)} t).`])});
+  return out;
+}
+
+// ---------- telas ----------
+const pillGmd=g=>g==null?'<span class="pill">sem pesagem</span>':`<span class="pill ${g>=1.5?'ok':g>=1.2?'warn':'bad'}">GMD ${n(g,2)} kg</span>`;
+function loteCard(l){const s=stats(l),b=baia(l.baia);
+  return `<div class="card"><div class="row"><div><div class="name">${esc(l.nome)}</div><div class="sub">${esc(b.nome)} · ${s.cab} cab · ${s.dias} dias de cocho</div></div>${pillGmd(s.gmd)}</div>
+  <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+  <button class="link" data-act="abrir" data-id="${l.id}" style="align-self:flex-start">Abrir lote</button></div>`}
+
+const V={
+resumo(){
+  const A=ativos(),st=A.map(stats),cab=st.reduce((a,s)=>a+s.cab,0);
+  const comG=st.filter(s=>s.gmd!=null),gm=comG.reduce((a,s)=>a+s.gmd*s.cab,0)/comG.reduce((a,s)=>a+s.cab,0);
+  const cArr=st.reduce((a,s)=>a+s.custo,0)/st.reduce((a,s)=>a+s.arrProd,0);
+  const cap=S.baias.reduce((a,b)=>a+b.cap,0),al=alertas();
+  return `<div class="tiles">
+   <div class="tile"><b>${n(cab)}</b><span>cabeças no cocho</span></div>
+   <div class="tile"><b>${A.length}</b><span>lotes ativos</span></div>
+   <div class="tile"><b>${n(gm,2)}</b><span>GMD médio, kg/dia</span></div>
+   <div class="tile"><b>${rs(cArr)}</b><span>custo da @ produzida</span></div></div>
+  <h3>Precisa de atenção</h3>
+  ${al.length?al.map(a=>`<div class="alert ${a[0]==='bad'?'bad':''}">${esc(a[1])}</div>`).join(''):'<div class="sub">Nada pendente hoje.</div>'}
+  <h3>Ocupação das baias</h3>
+  <div class="card">${S.baias.map(b=>{const c=A.filter(l=>l.baia===b.id).reduce((a,l)=>a+stats(l).cab,0);
+    return `<div><div class="row"><span>${esc(b.nome)}</span><span class="num sub">${c} / ${b.cap}</span></div><div class="bar"><i style="width:${Math.min(100,c/b.cap*100)}%"></i></div></div>`}).join('')}
+    <div class="sub">Total: ${n(cab)} de ${n(cap)} vagas (${n(cab/cap*100)}%).</div></div>
+  <h3>Lotes</h3>${A.map(loteCard).join('')}`},
+
+lotes(){
+  if(ui.lote){const l=S.lotes.find(x=>x.id===ui.lote);if(l)return V.lote(l)}
+  const enc=S.lotes.filter(l=>l.status!=='ativo');
+  return `<div class="row"><h2>Lotes</h2><button class="btn pri" data-act="novoLote">Novo lote</button></div>
+  ${ativos().map(loteCard).join('')||'<div class="sub">Nenhum lote ativo.</div>'}
+  ${enc.length?'<h3>Encerrados</h3>'+enc.map(loteCard).join(''):''}`},
+
+lote(l){const s=stats(l),b=baia(l.baia);
+  const pts=[{d:l.entrada,p:l.pesoEnt},...s.pes.map(p=>({d:p.data,p:p.peso}))];if(s.estimado)pts.push({d:HOJE,p:s.pesoAtual,e:1});
+  const x0=0,x1=Math.max(1,diff(l.entrada,pts[pts.length-1].d)),y0=Math.min(...pts.map(p=>p.p))-10,y1=Math.max(...pts.map(p=>p.p))+10;
+  const X=d=>10+diff(l.entrada,d)/x1*280,Y=p=>80-(p-y0)/(y1-y0)*65;
+  const path=pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.p).toFixed(1)).join(' ');
+  return `<button class="link" data-act="voltar" style="align-self:flex-start">‹ Todos os lotes</button>
+  <div class="row"><div><h2>${esc(l.nome)}</h2><div class="sub">${esc(b.nome)} · entrada ${dm(l.entrada)} · ${l.cab} cab a ${n(l.pesoEnt)} kg · ${rs(l.precoCompra)}/@</div></div>${pillGmd(s.gmd)}</div>
+  <div class="kv"><div><b>${s.cab}</b><span>cabeças${s.mortes?' ('+s.mortes+' morte'+(s.mortes>1?'s':'')+')':''}</span></div><div><b>${s.dias}</b><span>dias de cocho</span></div><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.estimado?'estimado':'atual'}</span></div>
+   <div><b>${n(s.cms,1)} kg</b><span>MS por cab/dia</span></div><div><b>${n(s.arrProd/s.cab,2)} @</b><span>produzidas por cab</span></div><div><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
+  <div class="card"><div class="row"><h3 style="margin:0">Evolução do peso médio</h3><button class="btn sm" data-act="pesar" data-id="${l.id}">Nova pesagem</button></div>
+   <svg class="spark" viewBox="0 0 300 90" role="img" aria-label="Peso médio do lote ao longo dos dias">
+    <path d="${path} L${X(pts[pts.length-1].d)} 85 L10 85 Z" fill="var(--acc)" opacity=".12"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
+    ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.p)}" r="3.5" fill="${p.e?'var(--card)':'var(--acc)'}" stroke="var(--acc)" stroke-width="1.5"/><text x="${X(p.d)}" y="${Y(p.p)-7}" font-size="9" text-anchor="${X(p.d)>250?'end':X(p.d)<40?'start':'middle'}" fill="var(--ink)">${n(p.p)}</text>`).join('')}</svg>
+   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.d===l.entrada?'Entrada':'Pesagem'} · ${dm(p.d)}</span><span class="num">${n(p.p)} kg</span></div>`).join('')}</div></div>
+  <div class="card"><h3 style="margin:0">Custos até agora</h3><div class="list">
+   <div><span>Alimentação</span><span class="num">${rs(s.alim)}</span></div><div><span>Sanidade</span><span class="num">${rs(s.san)}</span></div>
+   <div><span>Operacional (${rs(S.cfg.diaria,2)}/cab/dia)</span><span class="num">${rs(s.oper)}</span></div>
+   <div><span>Despesas gerais rateadas</span><span class="num">${rs(s.ger)}</span></div>
+   <div><b>Margem se vendesse hoje</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)} · ${rs(s.margem/s.cab)}/cab</b></div></div></div>
+  ${l.status==='ativo'?`<button class="btn" data-act="encerrar" data-id="${l.id}">Encerrar lote</button>`:'<span class="pill">Lote encerrado</span>'}`},
+
+trato(){
+  const rec=['Cocho limpo: aumentar cerca de 5%','Ideal: manter a quantidade','Sobra leve: manter e observar','Sobra alta: reduzir cerca de 5%','Muita sobra: reduzir 10% e checar a dieta'];
+  return `<div class="row"><h2>Trato de hoje</h2><span class="sub">${dm(HOJE)}</span></div>
+  ${ativos().map(l=>{const s=stats(l),d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=Math.min(100,s.hojeKg/s.previsto*100);
+   const vezes=S.tratos.filter(t=>t.lote===l.id&&t.data===HOJE).length;
+   return `<div class="card"><div class="row"><div><div class="name">${esc(baia(l.baia).nome)} · ${esc(l.nome)}</div><div class="sub">${s.cab} cab · dieta ${esc(d.nome)} (${n(d.ms)}% MS)</div></div>
+    <span class="pill ${pct>=95?'ok':pct>0?'warn':'bad'}">${pct>=95?'Completo':pct>0?'Parcial':'Pendente'}</span></div>
+    <div><div class="row"><span class="num"><b>${n(s.hojeKg)}</b> de ${n(s.previsto)} kg previstos</span><span class="sub">${vezes} trato${vezes===1?'':'s'}</span></div><div class="bar"><i style="width:${pct}%"></i></div></div>
+    <div class="row" style="flex-wrap:nowrap"><label style="flex:1">Quantidade fornecida (kg)<input id="kg-${l.id}" type="number" inputmode="decimal" min="0" placeholder="${n(Math.max(0,s.previsto-s.hojeKg))}"></label>
+     <button class="btn pri" data-act="lancar" data-id="${l.id}" style="align-self:flex-end">Lançar</button></div>
+    <div><div class="sub" style="margin-bottom:4px">Leitura de cocho da manhã (0 = limpo, 4 = muita sobra)</div>
+     <div class="chips">${[0,1,2,3,4].map(i=>`<button data-act="leitura" data-id="${l.id}" data-n="${i}" aria-pressed="${!!(le&&le.nota===i)}">${i}</button>`).join('')}</div>
+     ${le?`<div class="sub" style="margin-top:6px">${rec[le.nota]}</div>`:''}</div>
+    <label>Dieta em uso<select id="di-${l.id}" data-chg="dieta" data-id="${l.id}">${S.dietas.map(x=>`<option value="${x.id}" ${x.id===l.dieta?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label></div>`}).join('')}
+  <h3>Dietas cadastradas</h3><div class="card"><div class="list">${S.dietas.map(x=>{const d=dieta(x.id);return `<div><span>${esc(d.nome)} · ${n(d.ms)}% MS${d.comp&&d.comp.length?`<br><span class="sub">${d.comp.map(c=>n(c.p)+'% '+esc(insumo(c.i).nome)).join(' · ')}</span>`:''}</span><span class="num">${rs(d.custo,2)}/kg MN</span></div>`}).join('')}</div>
+  <div class="sub">O custo de cada dieta vem do preço médio das compras dos insumos.</div>
+  <button class="btn sm" data-act="novaDieta" style="align-self:flex-start">Nova dieta</button></div>`},
+
+sanidade(){
+  const ev=[...S.sanidade].sort((a,b)=>a.data<b.data?1:-1),tot=ev.reduce((a,e)=>a+e.custo,0),m=ev.filter(e=>e.tipo==='Morte').reduce((a,e)=>a+e.cab,0);
+  const ent=S.lotes.reduce((a,l)=>a+l.cab,0);
+  return `<div class="row"><h2>Sanidade</h2><button class="btn pri" data-act="novoEvento">Novo evento</button></div>
+  <div class="kv"><div><b>${ev.length}</b><span>eventos</span></div><div><b>${rs(tot)}</b><span>gasto total</span></div><div><b>${n(m/ent*100,2)}%</b><span>mortalidade</span></div></div>
+  <div class="card"><div class="list">${ev.map(e=>{const l=S.lotes.find(x=>x.id===e.lote)||{nome:'–'};
+   return `<div><span><span class="pill ${e.tipo==='Morte'?'bad':e.tipo==='Tratamento'?'warn':'ok'}">${esc(e.tipo)}</span> ${esc(e.produto)}<br><span class="sub">${dm(e.data)} · ${esc(l.nome)} · ${e.cab} cab</span></span><span class="num">${e.custo?rs(e.custo):''}</span></div>`}).join('')}</div></div>`},
+
+compras(){
+  const E=estoque(),ins=S.compras.reduce((a,c)=>a+c.valor,0),gado=S.lotes.reduce((a,l)=>a+stats(l).compra,0),desp=S.despesas.reduce((a,d)=>a+d.valor,0);
+  const hist=[...S.compras.map(c=>({d:c.data,t:'Insumo',k:'ok',txt:`${insumo(c.i).nome} · ${n(c.t,1)} t`,sub:`${c.forn||'Sem fornecedor'} · ${rs(c.valor/c.t)}/t`,v:c.valor})),
+    ...S.lotes.map(l=>({d:l.entrada,t:'Gado',k:'warn',txt:`${l.nome} · ${l.cab} cab`,sub:`${n(l.pesoEnt)} kg a ${rs(l.precoCompra)}/@`,v:stats(l).compra})),
+    ...S.despesas.map(x=>({d:x.data,t:'Despesa',k:'',txt:x.desc,sub:'Rateada entre os lotes por cabeça-dia',v:x.valor}))].sort((a,b)=>a.d<b.d?1:-1);
+  return `<h2>Compras e estoque</h2>
+  <div class="row" style="justify-content:flex-start"><button class="btn pri" data-act="comprarInsumo">Comprar insumo</button><button class="btn" data-act="novoLote">Comprar gado</button><button class="btn" data-act="novaDespesa">Outra despesa</button></div>
+  <div class="kv"><div><b>${rs(gado)}</b><span>gado</span></div><div><b>${rs(ins)}</b><span>insumos</span></div><div><b>${rs(desp)}</b><span>outras despesas</span></div></div>
+  <h3>Estoque de insumos</h3>
+  <div class="card">${E.map(e=>`<div><div class="row"><div><div class="name">${esc(e.i.nome)}</div><div class="sub">${n(e.kg/1000,1)} t de ${n(e.comp/1000,1)} t compradas · custo médio ${rs(e.custo)}/t</div></div>
+    <span class="pill ${e.kg<0||e.dias<10?'bad':e.dias<20?'warn':'ok'}">${e.kg<0?'negativo':isFinite(e.dias)?n(e.dias)+' dias':'sem consumo'}</span></div>
+    <div class="bar"><i style="width:${e.comp?Math.max(0,Math.min(100,e.kg/e.comp*100)):0}%"></i></div></div>`).join('')}
+   <div class="sub">A baixa do estoque é automática: cada trato lançado desconta os insumos conforme a composição da dieta. Dias de estoque pelo consumo dos últimos 7 dias.</div>
+   <button class="btn sm" data-act="novoInsumo" style="align-self:flex-start">Novo insumo</button></div>
+  <h3>Histórico de compras</h3>
+  <div class="card"><div class="list">${hist.map(h=>`<div><span><span class="pill ${h.k}">${h.t}</span> ${esc(h.txt)}<br><span class="sub">${dm(h.d)} · ${esc(h.sub)}</span></span><span class="num">${rs(h.v)}</span></div>`).join('')}</div></div>`},
+
+custos(){
+  const c=S.cfg;
+  return `<h2>Custos e resultado</h2>
+  <div class="card"><h3 style="margin:0">Parâmetros</h3><div class="tiles" style="grid-template-columns:repeat(2,1fr)">
+   <label>Preço de venda (R$/@)<input id="cfg-precoVenda" data-chg="cfg" type="number" inputmode="decimal" value="${c.precoVenda}"></label>
+   <label>Rendimento de carcaça (%)<input id="cfg-rend" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.rend}"></label>
+   <label>Custo operacional (R$/cab/dia)<input id="cfg-diaria" data-chg="cfg" type="number" inputmode="decimal" step="0.05" value="${c.diaria}"></label>
+   <label>Consumo alvo de MS (% do PV)<input id="cfg-alvoMS" data-chg="cfg" type="number" inputmode="decimal" step="0.1" value="${c.alvoMS}"></label></div>
+   <div class="sub">Arrobas de entrada calculadas a 50% de rendimento. Margem considera venda hoje ao preço informado.</div></div>
+  ${S.lotes.map(l=>{const s=stats(l),t=s.custo||1;
+   return `<div class="card"><div class="row"><div class="name">${esc(l.nome)}</div><span class="pill ${s.margem>=0?'ok':'bad'}">${rs(s.margem/s.cab)}/cab</span></div>
+   <div class="bar" style="height:12px"><i class="a" style="width:${s.alim/t*100}%"></i><i class="b" style="width:${s.san/t*100}%"></i><i class="c" style="width:${(s.oper+s.ger)/t*100}%"></i></div>
+   <div class="legend"><span><i style="background:var(--acc)"></i>Alimentação ${n(s.alim/t*100)}%</span><span><i style="background:var(--ok)"></i>Sanidade ${n(s.san/t*100)}%</span><span><i style="background:var(--mute)"></i>Operacional e gerais ${n((s.oper+s.ger)/t*100)}%</span></div>
+   <div class="list">
+    <div><span>Compra (${n(l.cab)} cab × ${n(l.pesoEnt/30,1)} @)</span><span class="num">${rs(s.compra)}</span></div>
+    <div><span>Custo no confinamento</span><span class="num">${rs(s.custo)}</span></div>
+    <div><span>Custo por cabeça/dia</span><span class="num">${rs(s.custo/s.cab/s.dias,2)}</span></div>
+    <div><span>Arrobas produzidas</span><span class="num">${n(s.arrProd,0)} @</span></div>
+    <div><span>Custo da @ produzida</span><span class="num">${rs(s.custoArr,2)}</span></div>
+    <div><span>Receita se vendesse hoje</span><span class="num">${rs(s.receita)}</span></div>
+    <div><b>Margem do lote</b><b class="num ${s.margem>=0?'pos':'neg'}">${rs(s.margem)}</b></div></div></div>`}).join('')}
+  <button class="btn" data-act="reset">Restaurar dados de exemplo</button>`}
+};
+
+// ---------- navegação ----------
+const ROTAS=['resumo','lotes','trato','sanidade','compras','custos'];
+function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)?h:'resumo'}
+function render(){const r=rota();
+  document.getElementById('view').innerHTML=V[r]();
+  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+r?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+addEventListener('hashchange',()=>{ui.lote=null;render();document.querySelector('main').scrollTop=0});
+document.getElementById('hoje').textContent=new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+
+// ---------- formulário em folha ----------
+const sh=document.getElementById('sheet');let onSave=null;
+function sheet(t,d,fields,cb,okTxt){
+  document.getElementById('sheet-t').textContent=t;document.getElementById('sheet-d').textContent=d||'';
+  document.getElementById('sheet-ok').textContent=okTxt||'Salvar';document.getElementById('sheet-e').textContent='';
+  document.getElementById('sheet-g').innerHTML=fields.map(f=>`<label style="${f.full?'grid-column:1/-1':''}">${f.label}${f.opts?
+    `<select id="f-${f.id}">${f.opts.map(o=>`<option value="${esc(o[0])}">${esc(o[1])}</option>`).join('')}</select>`:
+    `<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?'':'inputmode="decimal" step="any" min="0"'} value="${f.val??''}">`}</label>`).join('');
+  onSave=()=>{const o={};for(const f of fields){const el=document.getElementById('f-'+f.id);let v=el.value.trim();
+      if(!f.type&&!f.opts){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<0||(v===0&&!f.zero))return `Preencha "${f.label}" com um número válido.`}
+      else if(!v&&!f.opt)return `Preencha "${f.label}".`;o[f.id]=v}
+    return cb(o)};
+  sh.classList.add('on');const first=sh.querySelector('input,select');if(first)first.focus()}
+const fechar=()=>sh.classList.remove('on');
+document.getElementById('sheet-x').onclick=fechar;
+sh.addEventListener('click',e=>{if(e.target===sh)fechar()});
+document.getElementById('sheet-f').addEventListener('submit',e=>{e.preventDefault();const err=onSave&&onSave();
+  if(err){document.getElementById('sheet-e').textContent=err;return}fechar();save();render()});
+const optLotes=()=>ativos().map(l=>[l.id,l.nome]);
+
+// ---------- ações ----------
+const ACT={
+ abrir(d){ui.lote=d.id;if(rota()!=='lotes')location.hash='lotes';else render();document.querySelector('main').scrollTop=0},
+ voltar(){ui.lote=null;render()},
+ novoLote(){sheet('Novo lote','Entrada de animais no confinamento.',[
+   {id:'nome',label:'Nome do lote',type:'text',full:1},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'entrada',label:'Data de entrada',type:'date',val:HOJE},
+   {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)'},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])}],
+   o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
+ pesar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Nova pesagem',l.nome,[{id:'data',label:'Data',type:'date',val:HOJE},{id:'peso',label:'Peso médio (kg)'}],
+   o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';S.pesagens.push({id:uid(),lote:l.id,...o})})},
+ encerrar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Encerrar '+l.nome+'?','O lote sai da lista de ativos e libera a baia. Os lançamentos continuam guardados.',[],()=>{l.status='encerrado';l.saida=HOJE},'Encerrar lote')},
+ lancar(d){const el=document.getElementById('kg-'+d.id),v=parseFloat(el.value.replace(',','.'));
+   if(!isFinite(v)||v<=0){el.focus();el.style.borderColor='var(--bad)';return}
+   const l=S.lotes.find(x=>x.id===d.id);S.tratos.push({id:uid(),lote:l.id,data:HOJE,kg:v,dieta:l.dieta});save();render()},
+ leitura(d){S.leituras=S.leituras.filter(x=>!(x.lote===d.id&&x.data===HOJE));S.leituras.push({lote:d.id,data:HOJE,nota:+d.n});save();render()},
+ novaDieta(){sheet('Nova dieta','Informe a participação de cada insumo na matéria natural. A soma precisa dar 100%.',
+   [{id:'nome',label:'Nome',type:'text',full:1},...S.insumos.map(i=>({id:'p_'+i.id,label:i.nome+' (%)',zero:1,val:0}))],
+   o=>{const comp=S.insumos.map(i=>({i:i.id,p:o['p_'+i.id]})).filter(c=>c.p>0),tot=comp.reduce((a,c)=>a+c.p,0);
+     if(Math.abs(tot-100)>.5)return `A soma está em ${n(tot,1)}%. Ajuste para 100%.`;S.dietas.push({id:uid(),nome:o.nome,comp})})},
+ comprarInsumo(){sheet('Compra de insumo','Entra no estoque e atualiza o custo médio das dietas.',[{id:'i',label:'Insumo',opts:S.insumos.map(i=>[i.id,i.nome]),full:1},
+   {id:'t',label:'Quantidade (toneladas)'},{id:'valor',label:'Valor total com frete (R$)'},{id:'data',label:'Data',type:'date',val:HOJE},{id:'forn',label:'Fornecedor',type:'text',opt:1}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.compras.push({id:uid(),...o})})},
+ novoInsumo(){sheet('Novo insumo','',[{id:'nome',label:'Nome',type:'text',full:1},{id:'ms',label:'Matéria seca (%)',full:1}],
+   o=>{if(o.ms>100)return 'Matéria seca vai até 100%.';S.insumos.push({id:uid(),...o})})},
+ novaDespesa(){sheet('Outra despesa','Diesel, manutenção, frete, mão de obra extra. É rateada entre os lotes por cabeça-dia.',[{id:'desc',label:'Descrição',type:'text',full:1},
+   {id:'valor',label:'Valor (R$)'},{id:'data',label:'Data',type:'date',val:HOJE}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.despesas.push({id:uid(),...o})})},
+ novoEvento(){if(!ativos().length)return;sheet('Novo evento de sanidade','',[{id:'lote',label:'Lote',opts:optLotes()},{id:'tipo',label:'Tipo',opts:['Vacina','Vermífugo','Tratamento','Morte'].map(x=>[x,x])},
+   {id:'produto',label:'Produto ou motivo',type:'text',full:1},{id:'cab',label:'Cabeças'},{id:'custo',label:'Custo total (R$)',zero:1,val:0},{id:'data',label:'Data',type:'date',val:HOJE,full:1}],
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';S.sanidade.push({id:uid(),...o,cab:Math.round(o.cab)})})},
+ reset(){sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=exemplo()},'Restaurar')}
+};
+document.addEventListener('click',e=>{const b=e.target.closest('[data-act]');if(b&&ACT[b.dataset.act])ACT[b.dataset.act](b.dataset)});
+document.addEventListener('change',e=>{const t=e.target;
+  if(t.dataset.chg==='cfg'){const v=parseFloat(t.value.replace(',','.'));if(isFinite(v)&&v>0){S.cfg[t.id.slice(4)]=v;save();render()}}
+  if(t.dataset.chg==='dieta'){S.lotes.find(l=>l.id===t.dataset.id).dieta=t.value;save();render()}});
+render();
+</script>
+</body>
+</html>
