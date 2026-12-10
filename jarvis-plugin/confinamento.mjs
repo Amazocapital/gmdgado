@@ -40,16 +40,18 @@ export function lerConfiguracao(arquivo = ARQUIVO_USUARIOS) {
   return { usuarios, python: typeof dados.python === 'string' && dados.python ? dados.python : 'python' };
 }
 
-// Conversa privada do WhatsApp Comercial. Vale o número da própria conversa (sessão e destino da resposta, os dois
-// montados pelo OpenClaw): numa conversa privada só aquele número escreve. O remetente pode vir como telefone, e aí
-// tem de ser o mesmo, ou como identificador interno do WhatsApp (LID). Grupo e execução sem remetente não entram.
+// Conversa privada do WhatsApp Comercial. Vale o número da própria conversa, que está na chave da sessão montada
+// pelo OpenClaw: numa conversa privada só aquele número escreve. O remetente, quando vem, pode ser o telefone (tem
+// de ser o mesmo) ou o identificador interno do WhatsApp (LID). Grupo e sessões que não são de WhatsApp não entram.
+// O agente principal recebe só a chave da sessão (sem remetente e sem destino); o público recebe os três. A chave
+// é a base; o que mais vier precisa bater com ela.
 export function contextoConfiavel(ctx) {
-  const entrega = ctx?.deliveryContext, numero = digitos(entrega?.to), remetente = ctx?.requesterSenderId;
+  const chave = typeof ctx?.sessionKey === 'string' ? /^agent:(main|commercial-public):whatsapp:main:direct:(\+\d+)$/.exec(ctx.sessionKey) : null;
+  const numero = chave && digitos(chave[2]), entrega = ctx?.deliveryContext, remetente = ctx?.requesterSenderId;
   const lid = typeof remetente === 'string' && /^\d+(:\d+)?@lid$/.test(remetente.trim());
-  if (!numero || !['main', 'commercial-public'].includes(ctx?.agentId) || (ctx.messageChannel ?? 'whatsapp') !== 'whatsapp' ||
-    entrega.channel !== 'whatsapp' || entrega.accountId !== 'main' || (!lid && digitos(remetente) !== numero) ||
-    typeof ctx.sessionKey !== 'string' || !ctx.sessionKey.startsWith(`agent:${ctx.agentId}:whatsapp:`) ||
-    !ctx.sessionKey.endsWith(`:direct:+${numero}`)) return null;
+  if (!numero || chave[1] !== ctx.agentId || (ctx.messageChannel ?? 'whatsapp') !== 'whatsapp' ||
+    entrega?.channel !== 'whatsapp' || entrega.accountId !== 'main' ||
+    (entrega.to != null && digitos(entrega.to) !== numero) || (remetente != null && !lid && digitos(remetente) !== numero)) return null;
   return { numero, conversa: ctx.sessionKey };
 }
 

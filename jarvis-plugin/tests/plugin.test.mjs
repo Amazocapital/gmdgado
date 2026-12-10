@@ -35,7 +35,11 @@ test('contexto: só conversa privada do WhatsApp Comercial, com remetente igual 
   assert.deepEqual(contextoConfiavel(ctx), { numero: '5533999900001', conversa: ctx.sessionKey });
   // O WhatsApp pode entregar o remetente como LID: vale o número da conversa privada, que é montado pelo OpenClaw.
   assert.deepEqual(contextoConfiavel({ ...ctx, requesterSenderId: '123456@lid', messageChannel: undefined }), { numero: '5533999900001', conversa: ctx.sessionKey });
-  const ruins = [{ ...ctx, requesterSenderId: undefined }, { ...ctx, requesterSenderId: '+5533999900002' }, { ...ctx, requesterSenderId: 'sou o Alexandre' }, { ...ctx, messageChannel: 'telegram' }, { ...ctx, agentId: 'local-fable' },
+  // Formato real do agente principal (visto no diagnóstico de produção): sem remetente e sem destino, só a sessão.
+  const principal = { agentId: 'main', messageChannel: 'whatsapp', requesterSenderId: undefined, sessionKey: 'agent:main:whatsapp:main:direct:+553399900001', deliveryContext: { channel: 'whatsapp', accountId: 'main' } };
+  assert.deepEqual(contextoConfiavel(principal), { numero: '553399900001', conversa: principal.sessionKey });
+  const ruins = [{ ...principal, sessionKey: 'agent:main:whatsapp:pessoal:direct:+553399900001' }, { ...principal, sessionKey: 'agent:main:whatsapp:main:direct:+553399900001:sub' },
+    { ...principal, sessionKey: 'agent:main:ofi-radar-detached:123' }, { ...principal, deliveryContext: { channel: 'telegram', accountId: 'main' } }, { ...ctx, requesterSenderId: '+5533999900002' }, { ...ctx, requesterSenderId: 'sou o Alexandre' }, { ...ctx, messageChannel: 'telegram' }, { ...ctx, agentId: 'local-fable' },
     { ...ctx, requesterSenderId: '123456@lid', sessionKey: 'agent:commercial-public:whatsapp:main:direct:+5533999900002' }, { ...ctx, deliveryContext: undefined },
     { ...ctx, deliveryContext: { ...ctx.deliveryContext, accountId: 'pessoal' } }, { ...ctx, deliveryContext: { ...ctx.deliveryContext, to: '+5533999900002' } },
     { ...ctx, deliveryContext: { ...ctx.deliveryContext, to: '120363142291211073@g.us' } }, { ...ctx, sessionKey: 'agent:commercial-public:whatsapp:main:group:120363142291211073@g.us' },
