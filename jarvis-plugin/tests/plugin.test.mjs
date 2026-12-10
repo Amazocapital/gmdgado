@@ -81,7 +81,9 @@ test('registro no OpenClaw: a ferramenta nem aparece para quem não está habili
   assert.deepEqual(nomes, ['confinamento']); assert.deepEqual(metodo, ['rural.confinamento.health', 'operator.admin']);
   assert.equal(fabrica({ agentId: 'commercial-public' }), null);
   assert.equal(fabrica({ ...ctx, requesterSenderId: '+5533900000000', deliveryContext: { ...ctx.deliveryContext, to: '+5533900000000' } }), null);
-  assert.equal(JSON.parse(fs.readFileSync(new URL('../openclaw.plugin.json', import.meta.url), 'utf8')).activation.onStartup, true);
+  const manifesto = JSON.parse(fs.readFileSync(new URL('../openclaw.plugin.json', import.meta.url), 'utf8'));
+  assert.equal(manifesto.activation.onStartup, true);
+  assert.deepEqual(manifesto.contracts.tools, nomes); // sem isso o OpenClaw recusa registrar a ferramenta
 });
 
 test('exceção do filtro de respostas: só para habilitado, só por 10 minutos após uma chamada', async () => {
