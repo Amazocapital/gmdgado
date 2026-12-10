@@ -42,16 +42,19 @@ GUIA = """CONTROLE DE CONFINAMENTO (GMD): guia para IAs
 
 Fluxo: NEGÓCIO (o que foi combinado) -> CARGA (cada caminhão) -> estoque ou lote.
 - Compra de insumo: a carga com situação "chegou" cria a entrada de estoque (coleção compras, id cg_<carga>)
-  pelo preço do negócio mais o frete. Antes disso o negócio aparece no app como "a receber".
-- Compra de gado: vira lote só na chegada, e isso é feito no aplicativo (precisa de baia e dieta).
-- Venda: fica registrada, não mexe no estoque.
+  pelo preço do negócio mais o frete e a descarga. Antes disso o negócio aparece no app como "a receber".
+  O que vale para o estoque e para o valor é o peso da balança na chegada (q); o peso da nota (qNf) só mostra a quebra.
+- Compra de gado: vira lote só na chegada, e isso é feito no aplicativo (precisa de baia e dieta). Frete e descarga
+  da carga entram no custo de compra do lote.
+- Venda: fica registrada, não mexe no estoque. Frete e carregamento ficam anotados no embarque.
 
 Coleções e campos principais (datas AAAA-MM-DD, valores em reais, pesos em kg):
 - negocios: tipo (Compra|Venda), obj (insumo|gado), status (aberto|encerrado|cancelado), data, parte, doc, tel,
   entrega, local, pag, obs. Insumo: i (id do item), qt, emb (kg por unidade: 1000, 60, 40, 30, 25, 1), pu (R$ por
   unidade). Gado: desc, cab, peso (kg médio estimado), preco (R$/@; na compra a @ é peso vivo / 30).
 - cargas: neg (id do negócio), st (transito|chegou), data (chegada ou previsão), placa, mot, nf, q (kg, unidade
-  do item ou cabeças), frete, obs.
+  do item ou cabeças; no insumo em kg é o peso da balança na chegada), qNf (peso da nota em kg, só compra de insumo
+  em kg), frete e descarga (R$ pagos à parte; descarga = chapa, ou carregamento na venda), peso (kg médio, só gado), obs.
 - manejos: tipo, data (marcado para), lote ("" = geral), desc, resp, feito (data), obs.
 - insumos: nome, cat (Alimento|Medicamento|Outro), un (kg|dose|frasco|litro|unidade), ms (% de matéria seca).
 - lotes: nome, baia, entrada, cab, pesoEnt, precoCompra (R$/@), dieta, status (ativo|encerrado).
@@ -205,8 +208,8 @@ CAMPOS_EDITAVEIS = {
                  "pu": ("numero", False), "desc": ("texto", 80, True), "cab": ("inteiro",), "peso": ("numero", False),
                  "preco": ("numero", False)},
     "cargas": {"st": ("opcao", ("transito", "chegou")), "data": ("data", True), "placa": ("texto", 12), "mot": ("texto", 80),
-               "nf": ("texto", 60), "q": ("numero", False), "frete": ("numero", True), "obs": ("texto", 2000),
-               "peso": ("numero", False)},
+               "nf": ("texto", 60), "q": ("numero", False), "frete": ("numero", True), "descarga": ("numero", True),
+               "qNf": ("numero", True), "obs": ("texto", 2000), "peso": ("numero", False)},
     "manejos": {"tipo": ("opcao", TIPOS_MANEJO), "data": ("data", True), "lote": ("lote",), "desc": ("texto", 300),
                 "resp": ("texto", 80), "feito": ("data", False), "obs": ("texto", 2000)},
     "insumos": {"nome": ("texto", 80, True), "cat": ("opcao", ("Alimento", "Medicamento", "Outro")),
@@ -282,7 +285,7 @@ def _entrada_da_carga(estado, carga):
     negocio = estado["negocios"].get(carga.get("neg"))
     if not negocio or negocio.get("obj") != "insumo" or negocio.get("tipo") != "Compra" or carga.get("st") != "chegou":
         return None
-    valor = carga["q"] / (negocio.get("emb") or 1) * negocio["pu"] + (carga.get("frete") or 0)
+    valor = carga["q"] / (negocio.get("emb") or 1) * negocio["pu"] + (carga.get("frete") or 0) + (carga.get("descarga") or 0)
     return {"i": negocio["i"], "origem": "Compra", "q": carga["q"], "valor": valor, "data": carga["data"],
             "forn": negocio["parte"] + (" · placa " + carga["placa"] if carga.get("placa") else ""), "carga": carga["id"]}
 
@@ -415,10 +418,13 @@ def gmd_negocio_gado(operacao: str, categoria: str, parte: str, cabecas: int, pe
 
 @_seguro
 def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, placa: str = "", motorista: str = "",
-              nota_fiscal: str = "", frete: float = 0, obs: str = "") -> dict:
+              nota_fiscal: str = "", frete: float = 0, obs: str = "", descarga: float = 0, peso_nota: float = 0) -> dict:
     """Registra um caminhão de um negócio. situacao: "transito" (a caminho; data = previsão) ou "chegou"
-    (data = chegada, não pode ser futura). quantidade: peso líquido em kg (ou unidade do item; cabeças no gado).
-    Compra de insumo que chegou entra no estoque pelo preço do negócio mais o frete pago à parte.
+    (data = chegada, não pode ser futura). quantidade: peso líquido em kg (ou unidade do item; cabeças no gado);
+    na compra de insumo que chegou é o peso que deu na balança, e é ele que vale para o estoque e para o valor.
+    peso_nota: peso da nota em kg (só compra de insumo em kg), para o app mostrar a quebra. frete e descarga:
+    R$ pagos à parte, aceitos em qualquer carga (na venda, descarga = carregamento).
+    Compra de insumo que chegou entra no estoque pelo preço do negócio mais frete e descarga.
     Chegada de gado comprado não é aceita aqui: ela cria o lote, com baia e dieta, e deve ser feita no aplicativo."""
     if situacao not in ("transito", "chegou"):
         raise Falha('situacao deve ser "transito" ou "chegou".')
@@ -439,8 +445,12 @@ def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, plac
              "placa": _texto(placa, "A placa", maximo=12).upper(), "mot": _texto(motorista, "O motorista", maximo=80),
              "nf": _texto(nota_fiscal, "A nota", maximo=60), "q": int(quantidade) if gado else quantidade,
              "obs": _texto(obs, "A observação")}
-    if not gado and negocio.get("tipo") == "Compra":
-        carga["frete"] = _positivo(frete, "O frete", zero=True)
+    carga["frete"] = _positivo(frete, "O frete", zero=True)
+    carga["descarga"] = _positivo(descarga, "A descarga", zero=True)
+    if _positivo(peso_nota, "O peso da nota", zero=True):
+        if gado or negocio.get("tipo") != "Compra" or estado["insumos"].get(negocio.get("i"), {}).get("un") != "kg":
+            raise Falha("peso_nota só vale em compra de insumo medido em kg.")
+        carga["qNf"] = peso_nota
     rid = _uid("carga")
     carga["id"] = rid
     registros = [("cargas", rid, carga)]
@@ -488,8 +498,11 @@ def gmd_editar(colecao: str, registro_id: str, campos: dict) -> dict:
     fora = ()  # campos que são do outro tipo de negócio
     if colecao == "negocios":
         fora = ("qt", "emb", "pu") if gado else ("desc", "cab", "peso", "preco")
-    elif colecao == "cargas" and not gado:
-        fora = ("peso",)
+    elif colecao == "cargas":
+        nota_ok = negocio.get("tipo") == "Compra" and estado["insumos"].get(negocio.get("i"), {}).get("un") == "kg"
+        fora = ("qNf",) if gado else ("peso",) if nota_ok else ("peso", "qNf")
+        if gado and negocio.get("tipo") == "Venda":
+            regras["peso"] = ("numero", True)  # peso do embarque é opcional: zero limpa o que foi lançado por engano
     for campo in fora:
         del regras[campo]
     if set(campos) - set(regras):

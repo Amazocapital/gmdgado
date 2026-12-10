@@ -1,7 +1,7 @@
 // Service worker: guarda o aplicativo no aparelho para abrir sem internet.
 // Os DADOS não passam por aqui: ficam no localStorage e sobem pela API (/api), que nunca é guardada em cache.
 // Ao mudar a lista de arquivos, troque a VERSAO para os aparelhos baixarem tudo de novo.
-const VERSAO = 'confinamento-v5';
+const VERSAO = 'confinamento-v6';
 const ARQUIVOS = [
   './',
   'index.html',

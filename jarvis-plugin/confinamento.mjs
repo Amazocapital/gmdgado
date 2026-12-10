@@ -86,7 +86,7 @@ export function criarFerramenta(ctx, { ponte, configuracao = lerConfiguracao, ao
       'Consultas: guia (leia na primeira vez), resumo (lotes, negócios em aberto com saldo, cargas a caminho, manejos pendentes, itens e ids), listar {colecao, busca?, limite?}. ' +
       'Lançamentos, em `dados`: negocio_insumo {operacao: Compra|Venda, item, parte, quantidade, kg_por_unidade: 1000|60|40|30|25|1, preco_por_unidade, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
       'negocio_gado {operacao, categoria, parte, cabecas, peso_medio_kg, preco_arroba, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
-      'carga {negocio_id, situacao: transito|chegou, data, quantidade, placa?, motorista?, nota_fiscal?, frete?, obs?}; manejo {tipo, data, descricao?, lote_id?, responsavel?, obs?}; ' +
+      'carga {negocio_id, situacao: transito|chegou, data, quantidade, placa?, motorista?, nota_fiscal?, frete?, descarga?, peso_nota?, obs?} (quantidade = peso que deu na balança na chegada; peso_nota = peso da nota, só compra de insumo em kg; frete e descarga em R$, em qualquer carga); manejo {tipo, data, descricao?, lote_id?, responsavel?, obs?}; ' +
       'insumo_criar {nome, categoria?, unidade?, materia_seca?}; editar {colecao, registro_id, campos}. Datas AAAA-MM-DD. ' +
       'Antes de lançar, mostre o resumo do que será gravado e peça a confirmação de quem pediu; só então chame com confirmado=true. ' +
       'Nunca invente preço, quantidade, peso, data ou nome: pergunte o que faltar; estimativa vai em obs. Consulte resumo antes de criar, para não duplicar. ' +

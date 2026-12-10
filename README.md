@@ -76,7 +76,7 @@ ali primeiro, por isso funciona sem internet.
 | `saidas` | `id`, `i` (item), `q`, `data`, `lote` (id do lote, `geral` ou `perda`) |
 | `despesas` | `id`, `data`, `desc`, `valor` |
 | `negocios` | `id`, `tipo` (Compra, Venda), `obj` (insumo, gado), `status` (aberto, encerrado, cancelado), `data`, `parte`, `doc`, `tel`, `entrega`, `local`, `pag`, `obs`; insumo: `i`, `qt`, `emb` (kg por unidade), `pu` (R$ por unidade); gado: `desc`, `cab`, `peso`, `preco` (R$/@) |
-| `cargas` | `id`, `neg` (negócio), `st` (transito, chegou), `data` (chegada ou previsão), `placa`, `mot`, `nf`, `q` (kg, unidade do item ou cabeças), `frete`, `obs`, `compra` (entrada de estoque criada), `lote` e `peso` (gado) |
+| `cargas` | `id`, `neg` (negócio), `st` (transito, chegou), `data` (chegada ou previsão), `placa`, `mot`, `nf`, `q` (kg, unidade do item ou cabeças; no insumo em kg é o peso da balança na chegada), `qNf` (peso da nota, só compra de insumo em kg), `frete` e `descarga` (R$ pagos à parte, em qualquer carga), `obs`, `compra` (entrada de estoque criada), `lote` e `peso` (gado) |
 | `silos` | `id`, `nome`, `i` (item do estoque), `cap` (t), `abertura` |
 | `manejos` | `id`, `tipo`, `data` (marcado para), `lote` (vazio = geral), `desc`, `resp`, `feito` (data), `obs` |
 
@@ -104,7 +104,7 @@ O backup (tela Custos) copia o objeto `S` como texto; sem conta, permite restaur
 - Custo do lote: alimentação + sanidade + custo fixo diário (`cfg.diaria`, para o que não é lançado) + despesas gerais rateadas por cabeça-dia.
 
 - Simulador: `simCalc()`, independente dos lotes e do estoque. Boi magro a peso ÷ 30; insumos por saco e consumo por cabeça/dia.
-- Negócio: saldo = combinado menos cargas que chegaram (`negInfo()`). A carga de compra de insumo que chega vira entrada de estoque pelo preço do negócio mais o frete (`ligarCarga()`); a de gado cria o lote com o preço do negócio. Venda não mexe no estoque.
+- Negócio: saldo = combinado menos cargas que chegaram (`negInfo()`). A carga de compra de insumo que chega vira entrada de estoque pelo peso da balança na chegada (`q`) ao preço do negócio, mais frete e descarga (`ligarCarga()`, `extraCarga()`); o peso da nota (`qNf`) só mostra a quebra. A de gado cria o lote com o preço do negócio, e o frete e a descarga dela somam na compra do lote (`stats().fre`). Venda não mexe no estoque: frete e carregamento do embarque ficam registrados no negócio.
 - Silagem: o consumo do item sai primeiro do que não está em silo e depois dos silos abertos, pela ordem de abertura (`silosInfo()`).
 
 Todas ficam em `stats(l)`, `estoque()`, `dietaDe()` e `custoMedio()`; as novas em `negInfo()`, `ligarCarga()` e `silosInfo()`.
