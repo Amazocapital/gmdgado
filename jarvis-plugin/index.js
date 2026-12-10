@@ -1,4 +1,4 @@
-import { autorizar, criarFerramenta, lerConfiguracao } from './confinamento.mjs';
+import { autorizar, criarFerramenta, lerConfiguracao, registrarDiagnostico } from './confinamento.mjs';
 import { chamarConfinamento } from './ponte.mjs';
 import { registrarRespostaConfinamento } from './resposta.mjs';
 
@@ -7,8 +7,12 @@ export default {
   description: 'Consulta e lançamentos do confinamento pelo WhatsApp, só para os números habilitados pelo dono.',
   register(api) {
     // Quem não está habilitado nem enxerga a ferramenta.
-    api.registerTool(ctx => autorizar(ctx).ok ? criarFerramenta(ctx, { ponte: chamarConfinamento, aoResponder: registrarRespostaConfinamento }) : null,
-      { names: ['confinamento'] });
+    api.registerTool(ctx => {
+      const acesso = autorizar(ctx);
+      if (acesso.ok) return criarFerramenta(ctx, { ponte: chamarConfinamento, aoResponder: registrarRespostaConfinamento });
+      if (acesso.code === 'CONVERSA_PRIVADA_NECESSARIA') registrarDiagnostico(ctx);
+      return null;
+    }, { names: ['confinamento'] });
     api.registerGatewayMethod('rural.confinamento.health', async ({ respond, params }) => {
       try {
         const configuracao = lerConfiguracao();

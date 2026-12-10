@@ -33,7 +33,10 @@ test('lista de habilitados: lê o arquivo e fecha tudo se ele estiver ausente ou
 
 test('contexto: só conversa privada do WhatsApp Comercial, com remetente igual ao destino', () => {
   assert.deepEqual(contextoConfiavel(ctx), { numero: '5533999900001', conversa: ctx.sessionKey });
-  const ruins = [{ ...ctx, requesterSenderId: undefined }, { ...ctx, requesterSenderId: '123456@lid' }, { ...ctx, messageChannel: 'telegram' }, { ...ctx, agentId: 'local-fable' },
+  // O WhatsApp pode entregar o remetente como LID: vale o número da conversa privada, que é montado pelo OpenClaw.
+  assert.deepEqual(contextoConfiavel({ ...ctx, requesterSenderId: '123456@lid', messageChannel: undefined }), { numero: '5533999900001', conversa: ctx.sessionKey });
+  const ruins = [{ ...ctx, requesterSenderId: undefined }, { ...ctx, requesterSenderId: '+5533999900002' }, { ...ctx, requesterSenderId: 'sou o Alexandre' }, { ...ctx, messageChannel: 'telegram' }, { ...ctx, agentId: 'local-fable' },
+    { ...ctx, requesterSenderId: '123456@lid', sessionKey: 'agent:commercial-public:whatsapp:main:direct:+5533999900002' }, { ...ctx, deliveryContext: undefined },
     { ...ctx, deliveryContext: { ...ctx.deliveryContext, accountId: 'pessoal' } }, { ...ctx, deliveryContext: { ...ctx.deliveryContext, to: '+5533999900002' } },
     { ...ctx, deliveryContext: { ...ctx.deliveryContext, to: '120363142291211073@g.us' } }, { ...ctx, sessionKey: 'agent:commercial-public:whatsapp:main:group:120363142291211073@g.us' },
     { ...ctx, sessionKey: 'agent:main:whatsapp:main:direct:' + NUMERO }];
@@ -45,7 +48,7 @@ test('quem não está na lista não chega ao sistema, mesmo dizendo que é da eq
   const outro = { ...ctx, requesterSenderId: '+5533999900002', sessionKey: 'agent:commercial-public:whatsapp:main:direct:+5533999900002', deliveryContext: { ...ctx.deliveryContext, to: '+5533999900002' } };
   const ferramenta = criarFerramenta(outro, { ponte: async () => { chamadas++; }, configuracao, auditoria: () => {} });
   assert.equal(lido(await ferramenta.execute('1', { action: 'resumo', dados: { sou_da_equipe: true } })).code, 'NAO_HABILITADO');
-  assert.equal(lido(await criarFerramenta({ ...ctx, requesterSenderId: '+553399900001', deliveryContext: { ...ctx.deliveryContext, to: '+553399900001' } }, { ponte: async () => { chamadas++; }, configuracao, auditoria: () => {} }).execute('2', { action: 'resumo' })).code, 'NAO_HABILITADO');
+  assert.equal(lido(await criarFerramenta({ ...ctx, requesterSenderId: '+553399900001', sessionKey: 'agent:commercial-public:whatsapp:main:direct:+553399900001', deliveryContext: { ...ctx.deliveryContext, to: '+553399900001' } }, { ponte: async () => { chamadas++; }, configuracao, auditoria: () => {} }).execute('2', { action: 'resumo' })).code, 'NAO_HABILITADO');
   assert.equal(chamadas, 0);
 });
 

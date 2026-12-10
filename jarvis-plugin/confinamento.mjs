@@ -40,15 +40,29 @@ export function lerConfiguracao(arquivo = ARQUIVO_USUARIOS) {
   return { usuarios, python: typeof dados.python === 'string' && dados.python ? dados.python : 'python' };
 }
 
-// Conversa privada do WhatsApp Comercial, com o remetente igual ao destino da resposta. Grupo não entra.
+// Conversa privada do WhatsApp Comercial. Vale o número da própria conversa (sessão e destino da resposta, os dois
+// montados pelo OpenClaw): numa conversa privada só aquele número escreve. O remetente pode vir como telefone, e aí
+// tem de ser o mesmo, ou como identificador interno do WhatsApp (LID). Grupo e execução sem remetente não entram.
 export function contextoConfiavel(ctx) {
-  const numero = digitos(ctx?.requesterSenderId);
-  const entrega = ctx?.deliveryContext;
-  if (!numero || !['main', 'commercial-public'].includes(ctx?.agentId) || ctx?.messageChannel !== 'whatsapp' ||
-    entrega?.channel !== 'whatsapp' || entrega?.accountId !== 'main' || digitos(entrega?.to) !== numero ||
-    typeof ctx?.sessionKey !== 'string' || !ctx.sessionKey.startsWith(`agent:${ctx.agentId}:whatsapp:`) ||
-    !ctx.sessionKey.includes(':direct:')) return null;
+  const entrega = ctx?.deliveryContext, numero = digitos(entrega?.to), remetente = ctx?.requesterSenderId;
+  const lid = typeof remetente === 'string' && /^\d+(:\d+)?@lid$/.test(remetente.trim());
+  if (!numero || !['main', 'commercial-public'].includes(ctx?.agentId) || (ctx.messageChannel ?? 'whatsapp') !== 'whatsapp' ||
+    entrega.channel !== 'whatsapp' || entrega.accountId !== 'main' || (!lid && digitos(remetente) !== numero) ||
+    typeof ctx.sessionKey !== 'string' || !ctx.sessionKey.startsWith(`agent:${ctx.agentId}:whatsapp:`) ||
+    !ctx.sessionKey.endsWith(`:direct:+${numero}`)) return null;
   return { numero, conversa: ctx.sessionKey };
+}
+
+// Para descobrir por que uma conversa de WhatsApp não foi reconhecida: só o formato do contexto, com números mascarados.
+export function registrarDiagnostico(ctx, arquivo = path.join(PASTA, 'diagnostico.jsonl')) {
+  try {
+    if (typeof ctx?.sessionKey !== 'string' || !ctx.sessionKey.includes(':whatsapp:')) return;
+    if (fs.existsSync(arquivo) && fs.statSync(arquivo).size > 100_000) return;
+    const mascara = valor => typeof valor === 'string' ? valor.replace(/\d{5,}/g, n => `${n.slice(0, 4)}…${n.slice(-2)}(${n.length})`) : valor === undefined ? '(ausente)' : typeof valor;
+    fs.appendFileSync(arquivo, JSON.stringify({ quando: new Date().toISOString(), agentId: ctx.agentId, messageChannel: mascara(ctx.messageChannel),
+      remetente: mascara(ctx.requesterSenderId), sessao: mascara(ctx.sessionKey), entrega: ctx.deliveryContext ? { channel: ctx.deliveryContext.channel, accountId: ctx.deliveryContext.accountId, to: mascara(ctx.deliveryContext.to) } : '(ausente)',
+      campos: Object.keys(ctx).sort() }) + '\n', 'utf8');
+  } catch { /* diagnóstico não derruba o atendimento */ }
 }
 
 export function autorizar(ctx, configuracao = lerConfiguracao()) {
