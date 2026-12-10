@@ -7,6 +7,7 @@ Aplicativo para controle de confinamento de gado de corte próprio. Funciona sem
 - `sw.js`, `manifest.webmanifest`, `icons/`, `fonts/`: o que faz dele um aplicativo instalável que abre offline (PWA).
 - `server/`: servidor de sincronização (FastAPI + SQLite). Veja `server/README.md`.
 - `mcp-server/`: servidor MCP para IAs consultarem e lançarem dados (negócios, cargas, manejo). Veja `mcp-server/README.md`.
+- `jarvis-plugin/`: plugin do Jarvis Comercial (WhatsApp) para as pessoas habilitadas pelo dono consultarem e lançarem dados. Veja `jarvis-plugin/README.md`.
 - `tools/gerar_icones.py`: refaz os ícones.
 
 ## Como rodar

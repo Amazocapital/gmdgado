@@ -4,6 +4,11 @@
 Tudo passa pela API de sincronização do aplicativo (`/api/sync`), então o que a IA lança aparece no app de todos,
 assinado pelo usuário dono do token.
 
+- `gmd_core.py`: as ferramentas e as regras. Só biblioteca padrão do Python.
+- `gmd_mcp_server.py`: publica as ferramentas no protocolo MCP (precisa do pacote `mcp`).
+- `gmd_cli.py`: as mesmas ferramentas por linha de comando (pedido JSON na entrada, resposta JSON na saída).
+  É o que o Jarvis Comercial usa no WhatsApp; veja `jarvis-plugin/README.md`.
+
 ## Ferramentas
 
 | Ferramenta | O que faz |
@@ -28,7 +33,7 @@ baia e dieta; é feita no aplicativo). Estoque atual, GMD e custos continuam sen
 2. O token dele (aparece uma única vez; no banco fica só o hash):
    `python -m server.manage criar-token assistente --aparelho "MCP"`
 3. Grave o token em `~/.gmd-ia/token` (fora do repositório) na máquina onde a IA roda.
-4. Registre no cliente MCP. Precisa de Python com `mcp` e `httpx`:
+4. Registre no cliente MCP. Precisa de Python com o pacote `mcp`:
 
 ```json
 "gmd": {
@@ -49,5 +54,6 @@ remover o membro pela tela Conta. `python -m server.manage listar-tokens` mostra
 
 ## Ao mudar o aplicativo
 
-Coleção ou campo novo no `index.html` precisa ser refletido aqui: `COLECOES`, o texto de `GUIA` e, se a regra de
-carga e estoque mudar (`ligarCarga()` no app), a função `_entrada_da_carga()`.
+Coleção ou campo novo no `index.html` precisa ser refletido em `gmd_core.py`: `COLECOES`, o texto de `GUIA` e, se a
+regra de carga e estoque mudar (`ligarCarga()` no app), a função `_entrada_da_carga()`. Ferramenta ou parâmetro
+novo também precisa entrar na descrição da ferramenta do WhatsApp (`jarvis-plugin/confinamento.mjs`).

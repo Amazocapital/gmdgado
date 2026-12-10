@@ -1,0 +1,1 @@
+{"id":"rural-confinamento","name":"Confinamento de gado (GMD)","description":"Consulta e lançamentos do confinamento pelo WhatsApp, só para os números habilitados pelo dono.","activation":{"onStartup":true},"configSchema":{"type":"object","additionalProperties":false,"properties":{}}}
