@@ -206,6 +206,8 @@ nav .desk{display:none}
 .trato-total strong{display:block;font:600 26px/1.1 var(--disp)}.trato-total .bar{background:var(--card);flex:1 1 130px}
 .estoque-categoria{display:grid;align-content:start;gap:16px}
 .estoque-categoria h3{margin:0}.estoque-categoria .bar{margin-top:6px}
+.assinatura{display:flex;align-items:baseline;justify-content:center;gap:.45em;border-top:1px solid var(--line);padding-top:14px;color:var(--mute);font-size:13px}
+.assinatura strong{font:italic 22px/1.2 Georgia,serif;color:var(--acc)}
 .atalhos{display:flex;gap:8px;flex-wrap:wrap}.atalhos a{font-size:14px;min-height:42px}.atalhos .i{width:18px;height:18px}
 .gate main{padding:0;grid-area:auto}
 body.gate{display:flex;background:var(--card)}
@@ -625,6 +627,7 @@ function loteCard(l){const s=stats(l),b=baia(l.baia);
   ${l.status==='ativo'?`<div class="sub">${s.diasAbate>0?`Abate previsto para ${dm(s.dataAbate)}, em ${s.diasAbate} dias, ao chegar a ${n(S.cfg.pesoAlvo)} kg.`:`Já atingiu o peso de abate de ${n(S.cfg.pesoAlvo)} kg.`}</div>`:''}
   <button class="link" data-act="abrir" data-id="${l.id}">Abrir lote ${IC.seta}</button></div>`}
 
+const assinatura='<footer class="assinatura">Feito por <strong>Alexandre</strong></footer>';
 const V={
 resumo(){
   const A=ativos(),st=A.map(stats),cab=st.reduce((a,s)=>a+s.cab,0);
@@ -662,7 +665,8 @@ resumo(){
   <div class="atalhos">${atalho('manejo','Agenda de manejo')}${atalho('sanidade','Sanidade')}${semCusto()?'':atalho('simular','Simular compra de gado')}</div>
   ${chegar.length?'<h3>Comprado, a chegar</h3>'+chegarLista(chegar):''}
   <div class="secao-titulo"><h3>Lotes</h3><a class="link-seta" href="#lotes">Ver lotes ${IC.seta}</a></div>
-  <div class="lotes-grid">${A.map(loteCard).join('')||`<div class="card"><div class="sub">Nenhum lote ativo.</div>${permitido('novoLote',{})?'<button class="btn pri" data-act="novoLote">Novo lote</button>':''}</div>`}</div>`},
+  <div class="lotes-grid">${A.map(loteCard).join('')||`<div class="card"><div class="sub">Nenhum lote ativo.</div>${permitido('novoLote',{})?'<button class="btn pri" data-act="novoLote">Novo lote</button>':''}</div>`}</div>
+  ${assinatura}`},
 
 lotes(){
   if(ui.lote){const l=S.lotes.find(x=>x.id===ui.lote);if(l)return V.lote(l)}
@@ -929,6 +933,7 @@ function telaEntrar(){const p=pend();
       <button data-act="convite">Tenho um código de convite ${IC.seta}</button>
       <button data-act="novaFazenda">Criar um confinamento novo ${IC.seta}</button></div>`}
     ${standalone()?'':`<details class="login-instalar"><summary>Instalar no celular</summary>${instCard(false)}</details>`}
+    ${assinatura}
   </section>`}
 async function entrarForm(f){const b=f.querySelector('button[type="submit"]'),er=document.getElementById('login-e');if(b.disabled)return;
   if(!f.login.value.trim()||!f.senha.value){er.textContent='Preencha o usuário e a senha.';return}
