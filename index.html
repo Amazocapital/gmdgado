@@ -5,7 +5,7 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <title>Controle de Confinamento</title>
 <meta name="claude:search" content="Protótipo de aplicativo para controle de confinamento de gado de corte. A pessoa cadastra lotes e baias, lança pesagens, trato diário com leitura de cocho, eventos de sanidade, controle geral de estoque de alimentos, medicamentos e outros itens, com custo alocado ao lote só pelo que foi usado, registra a venda do lote, simula quanto sobra numa compra de boi magro, e acompanha custo da arroba produzida e margem por lote. Layout de celular com barra de navegação inferior e dados de exemplo. Feedlot, gestão de boi confinado.">
-<meta name="theme-color" content="#12241a">
+<meta name="theme-color" content="#173e32">
 <meta name="api-base" content="api/">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="icons/favicon-48.png">
@@ -16,22 +16,21 @@
 <meta name="apple-mobile-web-app-title" content="Confinamento">
 <meta name="format-detection" content="telephone=no">
 <style>
-/* Plano: caderneta de curral. Cabeçalho verde-escuro com faixa listrada, papel claro, números grandes em fonte condensada,
-   barra inferior com ícones no celular e coluna lateral no computador. Fontes locais para funcionar sem internet. */
+/* Fontes locais para o uso no curral, inclusive sem conexão. */
 @font-face{font-family:"Barlow";font-weight:400;font-display:swap;src:url(fonts/barlow-400.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:500;font-display:swap;src:url(fonts/barlow-500.woff2) format("woff2")}
 @font-face{font-family:"Barlow";font-weight:600;font-display:swap;src:url(fonts/barlow-600.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:500;font-display:swap;src:url(fonts/barlow-condensed-500.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:600;font-display:swap;src:url(fonts/barlow-condensed-600.woff2) format("woff2")}
 @font-face{font-family:"Barlow Condensed";font-weight:700;font-display:swap;src:url(fonts/barlow-condensed-700.woff2) format("woff2")}
-:root{--bg:#f2f0e9;--card:#fffefa;--ink:#16241b;--mute:#626e61;--line:#dedbcd;--acc:#b0640a;--acc-ink:#fff;--acc-soft:#f6e7cf;
---ok:#1f7146;--ok-soft:#dcefe2;--warn:#94690a;--warn-soft:#f6ecc9;--bad:#b3372b;--bad-soft:#f7ddd8;--soft:#eae7db;
---head:#12241a;--head-ink:#f2efe4;--shadow:0 1px 2px rgba(22,36,27,.06),0 8px 20px -12px rgba(22,36,27,.28);
+:root{--bg:#f5f5ef;--card:#fffffc;--ink:#172e26;--mute:#52665a;--line:#d6dfd4;--acc:#21694c;--acc-ink:#fff;--acc-soft:#e1efe3;
+--ok:#216642;--ok-soft:#e0efdf;--warn:#835516;--warn-soft:#fcf1d9;--bad:#a53724;--bad-soft:#fbe9e1;--soft:#eef2eb;
+--head:#173e32;--head-ink:#f6f6e9;--lime:#d8ef89;--shadow:0 2px 5px rgba(17,51,33,.035);
 --disp:"Barlow Condensed","Arial Narrow",sans-serif;--body:"Barlow",system-ui,sans-serif;
 --st:env(safe-area-inset-top,0px);--sb:env(safe-area-inset-bottom,0px);--sl:env(safe-area-inset-left,0px);--sr:env(safe-area-inset-right,0px);color-scheme:light}
-@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#0e1511;--card:#18211b;--ink:#e9ede6;--mute:#97a498;--line:#2a362d;--acc:#e5a23b;--acc-ink:#1b1304;--acc-soft:#3a2c12;
+@media (prefers-color-scheme:dark){:root:not([data-theme="light"]){--bg:#101c17;--card:#1b2b23;--ink:#edf2e8;--mute:#adc1af;--line:#374b3e;--acc:#acd98c;--acc-ink:#102418;--acc-soft:#2b4533;
 --ok:#62c088;--ok-soft:#173424;--warn:#e2b84c;--warn-soft:#3a3113;--bad:#ec7b6d;--bad-soft:#40201c;--soft:#212b24;--head:#0a110d;--head-ink:#e9ede6;--shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}}
-:root[data-theme="dark"]{--bg:#0e1511;--card:#18211b;--ink:#e9ede6;--mute:#97a498;--line:#2a362d;--acc:#e5a23b;--acc-ink:#1b1304;--acc-soft:#3a2c12;
+:root[data-theme="dark"]{--bg:#101c17;--card:#1b2b23;--ink:#edf2e8;--mute:#adc1af;--line:#374b3e;--acc:#acd98c;--acc-ink:#102418;--acc-soft:#2b4533;
 --ok:#62c088;--ok-soft:#173424;--warn:#e2b84c;--warn-soft:#3a3113;--bad:#ec7b6d;--bad-soft:#40201c;--soft:#212b24;--head:#0a110d;--head-ink:#e9ede6;--shadow:0 1px 2px rgba(0,0,0,.4);color-scheme:dark}
 *{box-sizing:border-box}html,body{height:100%;margin:0}
 html{-webkit-text-size-adjust:100%}
@@ -45,12 +44,13 @@ button,input,select,textarea{font:inherit;color:inherit}
 <body>
 
 <style>
-header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 13px calc(16px + var(--sl));background:var(--head);color:var(--head-ink);position:relative;flex:none}
-header::after{content:"";position:absolute;left:0;right:0;bottom:0;height:4px;background:repeating-linear-gradient(135deg,#e5a23b 0 10px,transparent 10px 20px)}
+header{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:calc(10px + var(--st)) calc(16px + var(--sr)) 10px calc(16px + var(--sl));background:var(--head);color:var(--head-ink);flex:none}
 .brand{display:flex;align-items:center;gap:10px;min-width:0}
-.brand img{width:36px;height:36px;border-radius:9px;flex:none}
-header h1{font:700 22px/1 var(--disp);letter-spacing:.05em;text-transform:uppercase;margin:0}
-header small{font-size:12px;opacity:.72;display:block;margin-top:3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.brand-mark{display:grid;place-items:center;width:42px;height:42px;background:var(--lime);color:#173e32;border-radius:12px;flex:none}
+.brand-mark svg{width:32px;height:32px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+.brand strong{display:block;font:700 25px/.95 var(--disp);letter-spacing:.04em}
+.brand small{display:block;font-size:11px;font-weight:600;letter-spacing:.08em;margin-top:3px}
+.date-line{font-size:14px;font-weight:500;color:var(--mute);display:none;align-items:center;gap:9px}.date-line time::first-letter{text-transform:uppercase}
 .chip{display:inline-flex;align-items:center;gap:7px;font:600 12px/1 var(--body);border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.07);color:inherit;border-radius:99px;padding:0 12px;min-height:36px;cursor:pointer;white-space:nowrap;flex:none}
 .chip i{width:9px;height:9px;border-radius:50%;background:#8d998f;flex:none}
 .chip[data-st="ok"] i{background:#62c088}.chip[data-st="pend"] i,.chip[data-st="sync"] i{background:#e5a23b}.chip[data-st="err"] i{background:#ec7b6d}
@@ -59,32 +59,32 @@ header small{font-size:12px;opacity:.72;display:block;margin-top:3px;white-space
 @keyframes pulso{50%{opacity:.25;transform:scale(.7)}}
 </style>
 <header>
-  <div class="brand"><img src="icons/icon-192.png" alt="" width="36" height="36"><div><h1>Confinamento</h1><small id="hoje"></small></div></div>
+  <div class="brand" id="mobile-brand"></div>
+  <div class="date-line"><span id="calendar-icon"></span><time id="hoje"></time></div>
   <button class="chip" id="chip" data-st="local" data-act="irConta" title="Conta e sincronização"><i></i><span>Só neste aparelho</span></button>
 </header>
 
 <style>
 main{flex:1;min-height:0;overflow-y:auto;padding:16px calc(16px + var(--sr)) 24px calc(16px + var(--sl));-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
-.wrap{max-width:760px;margin:0 auto;display:flex;flex-direction:column;gap:14px}
+.wrap{width:100%;max-width:1060px;margin:0 auto;display:flex;flex-direction:column;gap:16px;overflow-wrap:anywhere}
 .wrap.in>*{animation:sobe .28s ease-out both}
 .wrap.in>*:nth-child(2){animation-delay:.03s}.wrap.in>*:nth-child(3){animation-delay:.06s}.wrap.in>*:nth-child(4){animation-delay:.09s}.wrap.in>*:nth-child(n+5){animation-delay:.12s}
 @keyframes sobe{from{opacity:0;transform:translateY(8px)}}
-h2{font:700 27px/1.1 var(--disp);letter-spacing:.01em;margin:4px 0 0;text-wrap:balance}
-h3{font:600 12px/1 var(--body);letter-spacing:.1em;text-transform:uppercase;color:var(--mute);margin:8px 0 0}
-.card{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;display:flex;flex-direction:column;gap:10px;box-shadow:var(--shadow)}
+h2{font:600 clamp(32px,4vw,48px)/1.05 var(--disp);letter-spacing:-.018em;margin:0;text-wrap:balance}
+h3{font:600 22px/1.12 var(--disp);color:var(--ink);margin:10px 0 0}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:clamp(15px,2vw,22px);display:flex;flex-direction:column;gap:12px;box-shadow:var(--shadow);min-width:0}
 .row{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap}
-.tiles{display:grid;grid-template-columns:repeat(2,1fr);gap:10px}
+.tiles{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
 @media(min-width:560px){.tiles{grid-template-columns:repeat(4,1fr)}}
-.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:13px 13px 12px;box-shadow:var(--shadow);position:relative;overflow:hidden}
-.tile::before{content:"";position:absolute;left:0;top:0;bottom:0;width:4px;background:var(--acc)}
-.tile b{display:block;font:700 33px/1 var(--disp);font-variant-numeric:tabular-nums}
+.tile{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:clamp(12px,1.6vw,21px);box-shadow:var(--shadow);min-width:0}
+.tile b{display:block;font:600 clamp(30px,3vw,42px)/1.05 var(--disp);font-variant-numeric:tabular-nums}
 .tile span{font-size:13px;color:var(--mute)}
 .card .tiles label{min-width:0}
 .kv{display:grid;grid-template-columns:repeat(3,1fr);gap:8px}
 .kv div{background:var(--soft);border-radius:10px;padding:9px 9px 8px;min-width:0}
 .kv b{display:block;font:600 21px/1.1 var(--disp);font-variant-numeric:tabular-nums}
 .kv span{font-size:12px;line-height:1.25;display:block;color:var(--mute)}
-.name{font:600 20px/1.1 var(--disp)}
+.name{font:600 23px/1.12 var(--disp)}
 .sub{font-size:13px;color:var(--mute)}
 .pill{display:inline-block;font-size:12px;font-weight:600;border-radius:99px;padding:3px 10px;background:var(--soft);white-space:nowrap}
 .pill.ok{color:var(--ok);background:var(--ok-soft)}.pill.warn{color:var(--warn);background:var(--warn-soft)}.pill.bad{color:var(--bad);background:var(--bad-soft)}
@@ -136,10 +136,7 @@ details.card{display:block}details.card summary{cursor:pointer;font-weight:600;m
 body.sc .cst{display:none!important}
 body.ro [data-act="excluir"],body.ro [data-act="editar"],body.ro [data-act="excluirParcial"]{display:none!important}
 .links{white-space:nowrap}
-body.gate nav,body.gate #chip{display:none}
-.gate .wrap{max-width:440px}
-.entrar{align-items:center;text-align:center;gap:6px;padding:8px 0 2px}
-.entrar img{width:84px;height:84px;border-radius:20px;box-shadow:var(--shadow)}
+body.gate nav,body.gate header{display:none}
 .code{font:700 30px/1 var(--disp);letter-spacing:.18em;font-variant-numeric:tabular-nums;user-select:all}
 .doc{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 var(--body);background:var(--soft);border-radius:10px;padding:12px;margin:0;-webkit-user-select:text;user-select:text}
 .item{flex-direction:column;gap:6px}
@@ -152,21 +149,98 @@ body.gate nav,body.gate #chip{display:none}
 
 <style>
 nav{display:flex;background:var(--card);border-top:1px solid var(--line);padding:5px calc(6px + var(--sr)) calc(5px + var(--sb)) calc(6px + var(--sl));flex:none}
-nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:2px;padding:4px 2px;text-decoration:none;color:var(--mute);font:600 11px/1.2 var(--body);border-radius:12px;min-width:0}
-nav .ic{display:grid;place-items:center;width:56px;height:30px;border-radius:99px;transition:background .2s,color .2s}
-nav a[aria-current="page"]{color:var(--ink)}
-nav a[aria-current="page"] .ic{background:var(--acc-soft);color:var(--acc)}
+nav a{flex:1;display:flex;flex-direction:column;align-items:center;gap:3px;padding:4px 2px;text-decoration:none;color:var(--mute);font:600 12px/1.2 var(--body);border-radius:10px;min-width:0}
+nav .ic{display:grid;place-items:center;width:48px;height:28px;border-radius:9px}
+nav a[aria-current="page"]{color:var(--acc)}
+nav a[aria-current="page"] .ic{background:var(--acc-soft)}
+nav .desk{display:none}
 @media(min-width:900px){
- body{display:grid;grid-template:"h h" auto "n m" 1fr/212px 1fr}
- header{grid-area:h}main{grid-area:m;padding-top:24px}
- nav{grid-area:n;flex-direction:column;justify-content:flex-start;gap:4px;border-top:0;border-right:1px solid var(--line);padding:16px 10px}
- nav a{flex:0 0 auto;flex-direction:row;gap:10px;font-size:15px;padding:6px 8px}
- nav .ic{width:42px;height:34px}
+ body{display:grid;grid-template:"n h" auto "n m" minmax(0,1fr)/220px minmax(0,1fr)}
+ header{grid-area:h;background:var(--card);color:var(--ink);border-bottom:1px solid var(--line);padding:13px clamp(24px,3vw,48px)}
+ header .brand{display:none}.date-line{display:flex}.date-line span{display:flex}
+ header .chip{border-color:var(--line);background:var(--soft)}
+ main{grid-area:m;padding:26px clamp(24px,3vw,48px) 40px}
+ nav{grid-area:n;flex-direction:column;gap:2px;background:var(--head);border:0;padding:24px 13px 18px;overflow-y:auto}
+ nav .desk{display:flex}
+ nav .brand{color:var(--head-ink);padding:0 10px 22px;border-bottom:1px solid #ffffff26;margin:0 0 8px}
+ nav .nav-group{color:#b2c9b8;font:600 11px var(--body);letter-spacing:.1em;text-transform:uppercase;margin:16px 13px 5px}
+ nav a{flex:0 0 auto;flex-direction:row;gap:11px;color:#dfebe0;font-size:15px;padding:8px 12px;min-height:40px}
+ nav a:hover{background:#ffffff12}nav a[aria-current="page"]{color:#1c392b;background:var(--lime)}
+ nav .ic,nav a[aria-current="page"] .ic{width:23px;height:23px;background:none}
 }
 </style>
 <nav aria-label="Seções" id="nav"></nav>
 
 <style>
+/* Fotografia local com fundo de reserva para o primeiro acesso em sinal fraco. */
+.campo{position:relative;isolation:isolate;overflow:hidden;color:#fff;background:#173e32}
+.campo::before{content:"";position:absolute;inset:0;z-index:-2;background:url("icons/campo.webp") 66% 52%/cover no-repeat}
+.campo::after{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(11,40,28,.94),rgba(12,39,28,.70) 37%,rgba(12,37,25,.06) 82%)}
+.hero-resumo{display:flex;align-items:center;min-height:168px;padding:clamp(20px,3vw,36px);border-radius:18px}
+.hero-resumo::before{background-position:66% 39%}
+.hero-resumo h2{font-size:clamp(39px,4vw,59px);max-width:16ch;line-height:.98}
+.fazenda{margin:0 0 9px;font-size:14px;font-weight:600;display:flex;align-items:center;gap:7px}
+.fazenda .i{width:16px;height:16px;color:var(--lime)}
+.hero-resumo a{color:white;text-decoration:none;border-bottom:1px solid #cfe68d;display:inline-flex;align-items:center;gap:10px;min-height:34px;margin-top:8px;font-size:14px;font-weight:600}
+.hero-resumo a .i,.link-seta .i{width:16px;height:16px}
+.metricas .tile{display:flex;flex-direction:column;gap:9px;justify-content:space-between}
+.metricas .rotulo{display:flex;align-items:center;gap:8px;color:var(--mute);font-size:14px;font-weight:500;line-height:1.15}
+.metricas .rotulo .i{width:20px;height:20px;color:var(--acc)}
+.metricas .unidade{font:500 16px var(--body);color:var(--mute)}
+.painel-duplo,.lotes-grid{display:grid;gap:14px;align-items:start}
+.painel-duplo h3{margin:0}
+.secao-titulo{display:flex;justify-content:space-between;align-items:center;gap:12px}
+.secao-titulo h3{margin:0}
+.secao-titulo .link,.link-seta{display:inline-flex;align-items:center;gap:6px;text-decoration:none;color:var(--acc);font-weight:600;font-size:14px}
+.alertas{gap:0}.alertas .secao-titulo{margin-bottom:9px}
+.aviso{display:flex;align-items:baseline;gap:10px;padding:10px 0;border-top:1px solid var(--line);font-size:14px}
+.aviso::before{content:"";flex:none;width:8px;height:8px;background:var(--warn);border-radius:50%}.aviso.bad::before{background:var(--bad)}
+.alertas details summary{cursor:pointer;min-height:38px;padding:9px 0 0;font-size:14px;color:var(--acc);font-weight:600}
+.baia-linha{padding-top:3px}.baia-linha .bar{margin-top:4px;height:7px}.baia-linha .row{gap:4px}
+.baia-linha .editar-baia{display:inline-grid;place-items:center;vertical-align:middle;width:36px;height:34px;margin-left:3px;background:none;border:0;border-radius:9px;color:var(--mute);cursor:pointer}
+.editar-baia .i{width:15px;height:15px}.editar-baia:hover{background:var(--soft);color:var(--acc)}
+.card .bar i:not(.a,.b,.c){background:var(--acc)}.ocupacao .sub{line-height:1.3}
+.lote-card>.link{border-top:1px solid var(--line);padding-top:11px;width:100%;text-align:left;gap:7px;display:flex;align-items:center}
+.lote-card>.link .i{width:16px;height:16px}
+.trato-total{display:flex;flex-wrap:wrap;align-items:center;gap:12px 22px;background:var(--acc-soft);border-radius:14px;padding:15px 20px}
+.trato-total strong{display:block;font:600 26px/1.1 var(--disp)}.trato-total .bar{background:var(--card);flex:1 1 130px}
+.estoque-categoria{display:grid;align-content:start;gap:16px}
+.estoque-categoria h3{margin:0}.estoque-categoria .bar{margin-top:6px}
+.atalhos{display:flex;gap:8px;flex-wrap:wrap}.atalhos a{font-size:14px;min-height:42px}.atalhos .i{width:18px;height:18px}
+.gate main{padding:0;grid-area:auto}
+body.gate{display:flex;background:var(--card)}
+.gate .wrap{max-width:none;min-height:100%;gap:0}
+.login-campo{min-height:185px;display:flex;flex-direction:column;justify-content:space-between;padding:calc(var(--st) + 17px) calc(var(--sr) + 22px) 19px calc(var(--sl) + 22px);gap:24px}
+.login-campo .brand-mark{width:36px;height:36px;border-radius:10px}.login-campo .brand-mark svg{width:27px;height:27px}
+.login-campo h1{font:600 clamp(42px,6vw,96px)/.9 var(--disp);letter-spacing:-.025em;margin:0}
+.login-campo h1 span{display:block}
+.login-conteudo{width:100%;max-width:480px;align-self:center;padding:24px calc(22px + var(--sr)) calc(22px + var(--sb)) calc(22px + var(--sl));display:flex;flex-direction:column;gap:20px}
+.login-conteudo h2{font-size:clamp(32px,3.8vw,46px);margin-bottom:6px}
+.login-conteudo p{margin:0;color:var(--mute);font-size:15px}
+.form-acesso{display:grid;gap:14px}.form-acesso label{color:var(--ink);font-size:14px;font-weight:600;gap:6px}
+.form-acesso input{background:var(--card);font-weight:400;min-height:48px}
+.form-acesso input::placeholder{color:var(--mute);opacity:.85}
+.form-acesso .btn{display:flex;align-items:center;justify-content:center;gap:9px;min-height:48px}.form-acesso .btn svg{width:17px}
+.form-acesso .neg:empty{display:none}.form-acesso .neg{font-size:14px}
+.login-opcoes{border-top:1px solid var(--line);display:flex;flex-direction:column;padding-top:15px;gap:6px}
+.login-opcoes h3{font:600 14px var(--body);margin:0 0 3px}.login-opcoes button{background:none;border:0;text-align:left;color:var(--acc);cursor:pointer;display:flex;justify-content:space-between;align-items:center;min-height:39px;padding:6px 0;font-size:15px;font-weight:600}
+.login-opcoes .i{width:16px;height:16px}
+.login-instalar{color:var(--mute);font-size:14px}.login-instalar summary{cursor:pointer;font-weight:600;padding:6px 0}.login-instalar .card{margin-top:7px}
+@media(min-width:720px){
+ .painel-duplo{grid-template-columns:minmax(0,1.2fr) minmax(0,1fr)}
+ .menu{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .lotes-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr))}
+ .hero-resumo{min-height:195px}
+ .gate .wrap{display:grid;grid-template-columns:minmax(0,1.12fr) minmax(355px,.88fr)}
+ .login-campo{min-height:100%;padding:clamp(30px,4vw,76px);justify-content:space-between}
+ .login-campo::before{background-position:85% center}
+ .login-campo::after{background:linear-gradient(180deg,rgba(12,34,24,.43),transparent 35%,rgba(11,32,21,.14) 52%,rgba(11,33,22,.82))}
+ .login-campo h1{padding-bottom:20px}
+ .login-conteudo{justify-self:center;padding:44px clamp(25px,3.8vw,65px);max-width:540px;gap:24px}
+}
+@media(max-width:559px){.metricas .rotulo{font-size:13px}.metricas .rotulo .i{width:17px;height:17px}.kv{gap:5px}.kv div{padding:8px 6px}.kv b{font-size:19px}.list .num{white-space:normal;text-align:right}}
+@media(min-width:560px){body.sc .metricas{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(hover:hover){.btn:not(:disabled):hover,.menu a:hover{border-color:var(--acc)}.btn.pri:not(:disabled):hover{filter:brightness(.93)}.link:hover,.link-seta:hover,.login-opcoes button:hover{text-decoration:underline}}
 #sheet{position:fixed;inset:0;background:rgba(8,14,10,.55);display:none;align-items:flex-end;justify-content:center;z-index:5}
 #sheet.on{display:flex}
 #sheet form{background:var(--bg);width:100%;max-width:560px;max-height:92%;overflow:auto;border-radius:20px 20px 0 0;padding:10px calc(16px + var(--sr)) calc(18px + var(--sb)) calc(16px + var(--sl));display:flex;flex-direction:column;gap:12px;animation:folha .22s ease-out;overscroll-behavior:contain}
@@ -546,40 +620,55 @@ function relatorio(l){const s=stats(l),ganho=s.pesoAtual-l.pesoEnt,vend=s.cabVp+
 const ed=(col,id)=>`<span class="links"><button class="link" data-act="editar" data-col="${col}" data-id="${id}">editar</button> · <button class="link" data-act="excluir" data-col="${col}" data-id="${id}">excluir</button></span>`;
 const pillGmd=g=>g==null?'<span class="pill">sem pesagem</span>':`<span class="pill ${g>=1.5?'ok':g>=1.2?'warn':'bad'}">GMD ${n(g,2)} kg</span>`;
 function loteCard(l){const s=stats(l),b=baia(l.baia);
-  return `<div class="card"><div class="row"><div><div class="name">${esc(l.nome)}</div><div class="sub">${esc(b.nome)} · ${s.cab} cab · ${s.dias} dias de cocho</div></div>${pillGmd(s.gmd)}</div>
+  return `<div class="card lote-card"><div class="row"><div><div class="name">${esc(l.nome)}</div><div class="sub">${esc(b.nome)} · ${s.cab} cab · ${s.dias} dias de cocho</div></div>${pillGmd(s.gmd)}</div>
   <div class="kv"><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div><div><b>${n(s.pv,2)}%</b><span>consumo MS do PV</span></div><div class="cst"><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
   ${l.status==='ativo'?`<div class="sub">${s.diasAbate>0?`Abate previsto para ${dm(s.dataAbate)}, em ${s.diasAbate} dias, ao chegar a ${n(S.cfg.pesoAlvo)} kg.`:`Já atingiu o peso de abate de ${n(S.cfg.pesoAlvo)} kg.`}</div>`:''}
-  <button class="link" data-act="abrir" data-id="${l.id}" style="align-self:flex-start">Abrir lote</button></div>`}
+  <button class="link" data-act="abrir" data-id="${l.id}">Abrir lote ${IC.seta}</button></div>`}
 
 const V={
 resumo(){
   const A=ativos(),st=A.map(stats),cab=st.reduce((a,s)=>a+s.cab,0);
   const comG=st.filter(s=>s.gmd!=null),gm=comG.reduce((a,s)=>a+s.gmd*s.cab,0)/comG.reduce((a,s)=>a+s.cab,0);
   const cArr=st.reduce((a,s)=>a+s.custo,0)/st.reduce((a,s)=>a+s.arrProd,0);
-  const cap=S.baias.reduce((a,b)=>a+b.cap,0),al=alertas();
-  return `${Y.farm?'':'<a class="alert info" href="#conta"><b>Modo só neste aparelho.</b> Os números iniciais são de exemplo, fictícios. Toque aqui para entrar na sua conta e compartilhar o confinamento com a equipe.</a>'}
-  ${Y.novo?'<a class="alert info" href="#conta"><b>Falta um passo.</b> Toque aqui para escolher como começar o confinamento compartilhado.</a>':''}
-  <div class="tiles">
-   <div class="tile"><b>${n(cab)}</b><span>cabeças no cocho</span></div>
-   <div class="tile"><b>${A.length}</b><span>lotes ativos</span></div>
-   <div class="tile"><b>${n(gm,2)}</b><span>GMD médio, kg/dia</span></div>
-   <div class="tile cst"><b>${rs(cArr)}</b><span>custo da @ produzida</span></div></div>
-  <a class="btn cst" href="#simular">Simular uma compra de gado</a>
-  <h3>Precisa de atenção</h3>
-  ${al.length?al.map(a=>`<div class="alert ${a[0]==='bad'?'bad':''}">${esc(a[1])}</div>`).join(''):'<div class="sub">Nada pendente hoje.</div>'}
-  ${(L=>L.length?'<h3>Comprado, a chegar</h3>'+chegarLista(L):'')(aChegar())}
-  <h3>Ocupação das baias</h3>
-  <div class="card">${S.baias.map(b=>{const c=A.filter(l=>l.baia===b.id).reduce((a,l)=>a+stats(l).cab,0);
-    return `<div><div class="row"><span>${esc(b.nome)} <button class="link" data-act="editar" data-col="baias" data-id="${b.id}" style="font-size:13px;font-weight:500">editar</button></span><span class="num sub">${c} / ${b.cap}</span></div><div class="bar"><i style="width:${Math.min(100,c/b.cap*100)}%"></i></div></div>`}).join('')}
-    <div class="sub">${cap?`Total: ${n(cab)} de ${n(cap)} vagas (${n(cab/cap*100)}%).`:'Nenhuma baia cadastrada ainda.'}</div>
-    <button class="btn sm" data-act="novaBaia" style="align-self:flex-start">Nova baia</button></div>
-  <h3>Lotes</h3>${A.map(loteCard).join('')||'<div class="card"><div class="sub">Nenhum lote ativo. Cadastre a entrada dos animais para começar.</div><button class="btn pri" data-act="novoLote">Novo lote</button></div>'}`},
+  const cap=S.baias.reduce((a,b)=>a+b.cap,0),al=alertas().sort((a,b)=>Number(b[0]==='bad')-Number(a[0]==='bad'));
+  const metrica=(ic,rotulo,valor,unidade='')=>`<div class="tile"><div class="rotulo">${IC[ic]}${rotulo}</div><b>${valor}${unidade?` <small class="unidade">${unidade}</small>`:''}</b></div>`;
+  const aviso=([tipo,mensagem])=>`<div class="aviso ${tipo}">${esc(mensagem)}</div>`;
+  const atalho=(rota,nome)=>`<a href="#${rota}" class="btn">${IC[rota]}${nome}</a>`;
+  const chegar=semCusto()?[]:aChegar();
+  return `<section class="campo hero-resumo"><div>
+    ${Y.farm?`<p class="fazenda">${IC.local}${esc(Y.farm.nome)}</p>`:''}
+    <h2>Resumo do confinamento</h2><a href="#trato">Ver trato de hoje ${IC.seta}</a></div></section>
+  ${Y.farm?'':'<a class="alert info" href="#conta">Os números iniciais são fictícios. Entre na conta para compartilhar o confinamento com a equipe.</a>'}
+  ${Y.novo?'<a class="alert info" href="#conta">Escolha como começar seu confinamento compartilhado.</a>':''}
+  <div class="tiles metricas">
+    ${metrica('boi','Cabeças no cocho',n(cab))}
+    ${metrica('lotes','Lotes ativos',n(A.length))}
+    ${metrica('ganho','GMD médio',n(gm,2),'kg/dia')}
+    ${semCusto()?'':metrica('custos','Custo da @ produzida',rs(cArr))}
+  </div>
+  <div class="painel-duplo">
+    <section class="card alertas"><div class="secao-titulo"><h3>Precisa de atenção</h3><span class="pill ${al.length?'warn':'ok'}">${n(al.length)}</span></div>
+      ${al.length?al.slice(0,3).map(aviso).join(''):'<div class="sub">Nada pendente hoje.</div>'}
+      ${al.length>3?`<details><summary>Mais ${n(al.length-3)} alerta${al.length-3===1?'':'s'}</summary>${al.slice(3).map(aviso).join('')}</details>`:''}
+    </section>
+    <section class="card ocupacao"><div class="secao-titulo"><h3>Ocupação das baias</h3>${cap?`<span class="pill">${n(cab/cap*100)}%</span>`:''}</div>
+      ${S.baias.map(b=>{const c=A.reduce((s,l,i)=>s+(l.baia===b.id?st[i].cab:0),0);
+        return `<div class="baia-linha"><div class="row"><span>${esc(b.nome)} ${permitido('editar',{col:'baias'})?`<button class="editar-baia" data-act="editar" data-col="baias" data-id="${esc(b.id)}" aria-label="Editar ${esc(b.nome)}" title="Editar baia">${IC.edicao}</button>`:''}</span><span class="num sub">${n(c)} / ${n(b.cap)}</span></div>
+         <div class="bar"><i style="width:${b.cap?Math.min(100,c/b.cap*100):0}%"></i></div></div>`}).join('')}
+      <div class="row"><span class="sub">${cap?`${n(cab)} de ${n(cap)} vagas no total`:S.baias.length?'Capacidade total não informada.':'Nenhuma baia cadastrada.'}</span>
+        ${permitido('novaBaia',{})?'<button class="btn sm" data-act="novaBaia">Nova baia</button>':''}</div>
+    </section>
+  </div>
+  <div class="atalhos">${atalho('manejo','Agenda de manejo')}${atalho('sanidade','Sanidade')}${semCusto()?'':atalho('simular','Simular compra de gado')}</div>
+  ${chegar.length?'<h3>Comprado, a chegar</h3>'+chegarLista(chegar):''}
+  <div class="secao-titulo"><h3>Lotes</h3><a class="link-seta" href="#lotes">Ver lotes ${IC.seta}</a></div>
+  <div class="lotes-grid">${A.map(loteCard).join('')||`<div class="card"><div class="sub">Nenhum lote ativo.</div>${permitido('novoLote',{})?'<button class="btn pri" data-act="novoLote">Novo lote</button>':''}</div>`}</div>`},
 
 lotes(){
   if(ui.lote){const l=S.lotes.find(x=>x.id===ui.lote);if(l)return V.lote(l)}
   const enc=S.lotes.filter(l=>l.status!=='ativo'),ch=aChegar(true);
   return `<div class="row"><h2>Lotes</h2><button class="btn pri" data-act="novoLote">Novo lote</button></div>
-  ${ativos().map(loteCard).join('')||'<div class="sub">Nenhum lote ativo.</div>'}
+  <div class="lotes-grid">${ativos().map(loteCard).join('')||'<div class="sub">Nenhum lote ativo.</div>'}</div>
   ${ch.length?`<h3>Gado comprado, a chegar · ${n(ch.reduce((a,o)=>a+o.x.saldo,0))} cab</h3>`+chegarLista(ch):''}
   ${enc.length?'<h3>Encerrados</h3>'+enc.map(loteCard).join(''):''}`},
 
@@ -589,7 +678,7 @@ lote(l){const s=stats(l),b=baia(l.baia);
   const X=d=>10+diff(l.entrada,d)/x1*280,Y=p=>80-(p-y0)/(y1-y0)*65;
   const path=pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.p).toFixed(1)).join(' ');
   return `<button class="link" data-act="voltar" style="align-self:flex-start">‹ Todos os lotes</button>
-  <div class="row"><div><h2>${esc(l.nome)}</h2><div class="sub">${esc(b.nome)} · entrada ${dm(l.entrada)} · ${l.cab} cab a ${n(l.pesoEnt)} kg · ${rs(l.precoCompra)}/@</div></div>${pillGmd(s.gmd)}</div>
+  <div class="row"><div><h2>${esc(l.nome)}</h2><div class="sub">${esc(b.nome)} · entrada ${dm(l.entrada)} · ${l.cab} cab a ${n(l.pesoEnt)} kg${semCusto()?'':` · ${rs(l.precoCompra)}/@`}</div></div>${pillGmd(s.gmd)}</div>
   <div class="kv"><div><b>${s.cab}</b><span>cabeças${s.mortes?' ('+s.mortes+' morte'+(s.mortes>1?'s':'')+')':''}</span></div><div><b>${s.dias}</b><span>dias de cocho</span></div><div><b>${n(s.pesoAtual)} kg</b><span>peso ${s.vendido?'de venda':s.estimado?'estimado':'atual'}</span></div>
    <div><b>${n(s.cms,1)} kg</b><span>MS por cab/dia</span></div><div><b>${n(s.arrProd/s.cabRes,2)} @</b><span>produzidas por cab</span></div><div class="cst"><b>${rs(s.custoArr)}</b><span>custo da @ produzida</span></div></div>
   <div class="card"><div class="row"><h3 style="margin:0">Evolução do peso médio</h3><button class="btn sm" data-act="pesar" data-id="${l.id}">Nova pesagem</button></div>
@@ -617,9 +706,10 @@ lote(l){const s=stats(l),b=baia(l.baia);
 
 trato(){
   const rec=['Cocho limpo: aumentar cerca de 5%','Ideal: manter a quantidade','Sobra leve: manter e observar','Sobra alta: reduzir cerca de 5%','Muita sobra: reduzir 10% e checar a dieta'];
+  const lotes=ativos().map(l=>({l,s:stats(l)})),fornecido=lotes.reduce((total,{s})=>total+s.hojeKg,0),previsto=lotes.reduce((total,{s})=>total+s.previsto,0);
   return `<div class="row"><h2>Trato de hoje</h2><span class="sub">${dm(HOJE)}</span></div>
-  ${ativos().length?'':'<div class="card"><div class="sub">Nenhum lote ativo para tratar. Cadastre um lote primeiro.</div><a class="btn" href="#lotes">Ir para Lotes</a></div>'}
-  ${ativos().map(l=>{const s=stats(l),d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=s.previsto>0?Math.min(100,s.hojeKg/s.previsto*100):0;
+  ${lotes.length?`<div class="trato-total"><div><strong>${n(fornecido)} kg fornecidos</strong><span class="sub">de ${n(previsto)} kg previstos para hoje</span></div><div class="bar"><i style="width:${previsto?Math.min(100,fornecido/previsto*100):0}%"></i></div></div>`:'<div class="card"><div class="sub">Nenhum lote ativo para tratar. Cadastre um lote primeiro.</div><a class="btn" href="#lotes">Ir para Lotes</a></div>'}
+  <div class="lotes-grid">${lotes.map(({l,s})=>{const d=dieta(l.dieta),le=S.leituras.find(x=>x.lote===l.id&&x.data===HOJE),pct=s.previsto>0?Math.min(100,s.hojeKg/s.previsto*100):0;
    const hj=S.tratos.filter(t=>t.lote===l.id&&t.data===HOJE),vezes=hj.length;
    return `<div class="card"><div class="row"><div><div class="name">${esc(baia(l.baia).nome)} · ${esc(l.nome)}</div><div class="sub">${s.cab} cab · dieta ${esc(d.nome)} (${n(d.ms)}% MS)</div></div>
     <span class="pill ${pct>=95?'ok':pct>0?'warn':'bad'}">${pct>=95?'Completo':pct>0?'Parcial':'Pendente'}</span></div>
@@ -630,7 +720,7 @@ trato(){
     <div><div class="sub" style="margin-bottom:4px">Leitura de cocho da manhã (0 = limpo, 4 = muita sobra)</div>
      <div class="chips">${[0,1,2,3,4].map(i=>`<button data-act="leitura" data-id="${l.id}" data-n="${i}" aria-pressed="${!!(le&&le.nota===i)}">${i}</button>`).join('')}</div>
      ${le?`<div class="sub" style="margin-top:6px">${rec[le.nota]}</div>`:''}</div>
-    <label>Dieta em uso<select id="di-${l.id}" data-chg="dieta" data-id="${l.id}">${S.dietas.map(x=>`<option value="${x.id}" ${x.id===l.dieta?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label></div>`}).join('')}
+    <label>Dieta em uso<select id="di-${l.id}" data-chg="dieta" data-id="${l.id}">${S.dietas.map(x=>`<option value="${x.id}" ${x.id===l.dieta?'selected':''}>${esc(x.nome)}</option>`).join('')}</select></label></div>`}).join('')}</div>
   <h3>Dietas cadastradas</h3><div class="card"><div class="list">${S.dietas.map(x=>{const d=dieta(x.id);return `<div><span>${esc(d.nome)} · ${n(d.ms)}% MS${d.comp&&d.comp.length?`<br><span class="sub">${d.comp.map(c=>n(c.p)+'% '+esc(insumo(c.i).nome)).join(' · ')}</span>`:''}</span><span class="num cst">${rs(d.custo,2)}/kg MN</span></div>`}).join('')}</div>
   <div class="sub cst">O custo de cada dieta vem do preço médio das compras dos insumos.</div>
   <button class="btn sm" data-act="novaDieta" style="align-self:flex-start">Nova dieta</button></div>`},
@@ -661,7 +751,7 @@ compras(){
   <h3>Posição geral dos insumos</h3>
   <div class="kv"><div><b>${rs(comprado)}</b><span>comprado ou produzido</span></div><div><b>${rs(usado)}</b><span>usado e alocado</span></div><div><b>${rs(emEst)}</b><span>parado em estoque</span></div></div>
   <div class="sub">Só o que sai do estoque vira custo. O que foi comprado e não foi usado continua aqui, com o seu valor, e não pesa em nenhum lote.</div>
-  ${['Alimento','Medicamento','Outro'].map(c=>{const L=E.filter(e=>(e.i.cat||'Outro')===c);return L.length?`<h3>${c==='Outro'?'Outros itens':c+'s'}</h3><div class="card">${L.map(linha).join('')}</div>`:''}).join('')}
+  <div class="lotes-grid">${['Alimento','Medicamento','Outro'].map(c=>{const L=E.filter(e=>(e.i.cat||'Outro')===c);return L.length?`<section class="card estoque-categoria"><h3>${c==='Outro'?'Outros itens':c+'s'}</h3>${L.map(linha).join('')}</section>`:''}).join('')}</div>
   <div class="sub">Baixas automáticas: trato (pela composição da dieta) e eventos de sanidade que usam item do estoque. O resto sai por "Saída de estoque". Dias de estoque pelo consumo dos últimos 7 dias.</div>
   <h3>Saídas diretas</h3>
   <div class="card">${sai.length?`<div class="list">${sai.map(x=>{const it=insumo(x.i);return `<div><span>${esc(it.nome)} · ${fq(it,x.q)}<br><span class="sub">${dm(x.data)} · ${esc(destino(x))}${por('saidas',x.id)}</span></span><span class="num">${rs(x.q*custoMedio(S,x.i))} ${ed('saidas',x.id)}</span></div>`}).join('')}</div>`:'<div class="sub">Nenhuma saída direta lançada.</div>'}</div>
@@ -815,7 +905,7 @@ conta(){
      <div class="acts"><button class="btn" data-act="copiarConvite">Copiar código</button><button class="btn" data-act="novoConvite">Gerar código novo</button></div>`:'<div class="sub">O código de convite aparece quando houver internet.</div>'}</div>`:''}
    ${inst}`}
 };
-function instCard(){return standalone()?'':`<h3>Instalar no celular</h3><div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
+function instCard(titulo=true){return standalone()?'':`${titulo?'<h3>Instalar no celular</h3>':''}<div class="card"><div class="sub">${instalar?'Instale para abrir pelo ícone, em tela cheia, e usar sem internet.':
     /iPhone|iPad|iPod/.test(navigator.userAgent)?'No iPhone: abra este endereço no Safari, toque em Compartilhar e depois em "Adicionar à Tela de Início". O aplicativo passa a abrir pelo ícone e funciona sem internet.':
     'No Android: no menu do Chrome (⋮), toque em "Instalar aplicativo" ou "Adicionar à tela inicial". No iPhone: pelo Safari, Compartilhar e "Adicionar à Tela de Início". Depois de instalado, funciona sem internet.'}</div>
     ${instalar?'<button class="btn pri" data-act="instalar">Instalar aplicativo</button>':''}
@@ -823,18 +913,23 @@ function instCard(){return standalone()?'':`<h3>Instalar no celular</h3><div cla
 // sem conta ativa neste aparelho, a única tela é a de entrada: ninguém vê nem lança nada antes de se identificar
 const fechado=()=>!Y.farm||!Y.token;
 function telaEntrar(){const p=pend();
-  return `<div class="entrar"><img src="icons/icon-192.png" alt="" width="84" height="84"><h2>Controle de Confinamento</h2><div class="sub">Entre com o seu usuário e a sua senha.</div></div>
-  ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para continuar${p?`. ${p} lançamento${p>1?'s':''} guardado${p>1?'s':''} neste aparelho sobe${p>1?'m':''} assim que você entrar`:''}.</div>`:''}
-  <form class="card" id="login-f" novalidate>
-   <label>Usuário ou e-mail<input name="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" value="${Y.farm&&Y.user?esc(Y.user.login):''}"></label>
-   <label>Senha<input name="senha" type="password" autocomplete="current-password"></label>
-   <div class="neg" id="login-e" role="alert" style="font-size:14px;min-height:1em"></div>
-   <button class="btn pri" type="submit">Entrar</button>
-   <div class="sub">Precisa de internet só para entrar. Depois o aplicativo abre direto e funciona sem conexão.</div></form>
-  ${Y.farm?'<button class="link" data-act="sair">Usar outra conta neste aparelho</button>':`<div class="card"><div class="sub">Primeira vez aqui?</div>
-   <button class="btn" data-act="convite">Tenho um código de convite</button><button class="btn" data-act="novaFazenda">Criar um confinamento novo</button>
-   <div class="sub">O código de convite é passado pelo dono do confinamento. Sem usuário e senha não é possível ver nem lançar nada.</div></div>`}
-  ${instCard()}`}
+  return `<section class="campo login-campo"><div class="brand">${marca}</div>
+    <h1>Controle de <span>confinamento</span></h1></section>
+  <section class="login-conteudo" aria-labelledby="titulo-entrar">
+    <div><h2 id="titulo-entrar">Entrar na conta</h2><p>Use o acesso da sua equipe.</p></div>
+    ${Y.farm?`<div class="alert bad">Sua sessão em <b>${esc(Y.farm.nome)}</b> foi encerrada. Entre de novo para continuar${p?` e enviar ${p} lançamento${p>1?'s':''} deste aparelho`:''}.</div>`:''}
+    <form class="form-acesso" id="login-f" novalidate>
+      <label>Usuário ou e-mail<input name="login" type="text" autocomplete="username" autocapitalize="none" autocorrect="off" spellcheck="false" placeholder="Digite seu usuário ou e-mail" value="${Y.farm&&Y.user?esc(Y.user.login):''}"></label>
+      <label>Senha<input name="senha" type="password" autocomplete="current-password" placeholder="Digite sua senha"></label>
+      <div class="neg" id="login-e" role="alert"></div>
+      <button class="btn pri" type="submit">Entrar ${IC.seta}</button>
+      <div class="sub">A entrada exige internet. Depois, você pode usar o aplicativo offline.</div>
+    </form>
+    ${Y.farm?'<button class="link" data-act="sair">Usar outra conta neste aparelho</button>':`<div class="login-opcoes"><h3>Primeiro acesso</h3>
+      <button data-act="convite">Tenho um código de convite ${IC.seta}</button>
+      <button data-act="novaFazenda">Criar um confinamento novo ${IC.seta}</button></div>`}
+    ${standalone()?'':`<details class="login-instalar"><summary>Instalar no celular</summary>${instCard(false)}</details>`}
+  </section>`}
 async function entrarForm(f){const b=f.querySelector('button[type="submit"]'),er=document.getElementById('login-e');if(b.disabled)return;
   if(!f.login.value.trim()||!f.senha.value){er.textContent='Preencha o usuário e a senha.';return}
   b.disabled=true;b.textContent='Entrando…';er.textContent='';
@@ -848,7 +943,17 @@ const IC={resumo:'<path d="M4 13h6V4H4zM14 20h6v-9h-6zM4 20h6v-3H4zM14 7h6V4h-6z
   conta:'<circle cx="12" cy="8" r="4"/><path d="M4 21c1-4 4-6 8-6s7 2 8 6"/>',
   negocios:'<path d="M2 6h11v10H2zM13 10h4l4 3v3h-8z"/><circle cx="6.5" cy="17.5" r="1.8"/><circle cx="17" cy="17.5" r="1.8"/>',
   silagem:'<path d="M6 21V9a6 6 0 0 1 12 0v12zM6 13h12M6 17h12"/>',manejo:'<rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1M9 13l2 2 4-4"/>'};
+Object.assign(IC,{
+  boi:'<path d="M7 7C4 8 2 6 2 3c2 3 5 2 7 3h6c2-1 5 0 7-3 0 3-2 5-5 4l-1 8-2 4h-4l-2-4z"/>',
+  ganho:'<path d="m3 17 6-6 4 4 8-10m-6 0h6v6"/>',
+  edicao:'<path d="m14 5 5 5M4 20l5-1L21 7l-5-5L4 14z"/>',
+  calendario:'<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/>',
+  local:'<path d="M19 10c0 5-7 11-7 11S5 15 5 10a7 7 0 1 1 14 0Z"/><circle cx="12" cy="10" r="2"/>',
+  seta:'<path d="M4 12h15m-6-6 6 6-6 6"/>'});
 for(const k in IC)IC[k]=`<svg class="i" viewBox="0 0 24 24" aria-hidden="true">${IC[k]}</svg>`;
+const marca=`<span class="brand-mark">${IC.boi}</span><div><strong>GMD</strong><small>Rural Café</small></div>`;
+document.getElementById('mobile-brand').innerHTML=marca;
+document.getElementById('calendar-icon').innerHTML=IC.calendario;
 let instalar=null;const standalone=()=>matchMedia('(display-mode: standalone)').matches||navigator.standalone===true;
 
 // ---------- navegação ----------
@@ -857,12 +962,30 @@ const ABAS=[['resumo','Resumo'],['lotes','Lotes'],['trato','Trato'],['compras','
 const FECHADAS=['compras','custos','simular','negocios']; // telas de dinheiro, fora do alcance do tratador
 let navDe='';
 function rota(){const h=location.hash.slice(1);return ROTAS.includes(h)&&!(semCusto()&&FECHADAS.includes(h))?h:'resumo'}
-function render(){const r=rota(),aba=ABAS.some(a=>a[0]===r)?r:'mais',pp=papel();pendR=false;
+const NAV_GESTAO=[['negocios','Negócios e cargas'],['custos','Custos'],['simular','Simulador']];
+const menuLateral=matchMedia('(min-width:900px)');
+function navegacao(){
+  const link=([id,nome])=>`<a href="#${id}"><span class="ic">${IC[id]}</span>${nome}</a>`;
+  const abas=ABAS.filter(([id])=>!(semCusto()&&FECHADAS.includes(id)));
+  if(!menuLateral.matches)return abas.map(link).join('');
+  const grupo=nome=>`<span class="desk nav-group">${nome}</span>`;
+  return `<div class="brand desk">${marca}</div>${grupo('Operação')}
+    ${abas.filter(([id])=>id!=='mais').map(link).join('')}
+    ${[['manejo','Manejo'],['sanidade','Sanidade'],['silagem','Silagem']].map(link).join('')}
+    ${semCusto()?'':grupo('Gestão')+NAV_GESTAO.map(link).join('')}
+    ${grupo('Equipe')}${link(['conta','Conta e sincronização'])}`}
+function atualizarMenu(r){
+  const nav=document.getElementById('nav'),chave=papel()+'-'+menuLateral.matches;
+  if(navDe!==chave){navDe=chave;nav.innerHTML=navegacao()}
+  const aba=menuLateral.matches||ABAS.some(([id])=>id===r)?r:'mais';
+  nav.querySelectorAll('a').forEach(a=>{
+    if(a.hash==='#'+aba)a.setAttribute('aria-current','page');else a.removeAttribute('aria-current')})}
+menuLateral.addEventListener('change',()=>atualizarMenu(rota()));
+function render(){const r=rota();pendR=false;
   document.body.classList.toggle('sc',semCusto());document.body.classList.toggle('ro',soLe());
-  if(navDe!==pp){navDe=pp;document.getElementById('nav').innerHTML=ABAS.filter(a=>!(semCusto()&&FECHADAS.includes(a[0]))).map(a=>`<a href="#${a[0]}"><span class="ic">${IC[a[0]]}</span>${a[1]}</a>`).join('')}
+  atualizarMenu(r);
   document.body.classList.toggle('gate',fechado());
-  document.getElementById('view').innerHTML=fechado()?telaEntrar():V[r]();
-  document.querySelectorAll('nav a').forEach(a=>a.getAttribute('href')==='#'+aba?a.setAttribute('aria-current','page'):a.removeAttribute('aria-current'))}
+  document.getElementById('view').innerHTML=fechado()?telaEntrar():V[r]()}
 // o que chega do servidor não redesenha a tela enquanto a pessoa está digitando
 const editando=()=>{const a=document.activeElement;return sh.classList.contains('on')||!!(a&&/^(INPUT|SELECT|TEXTAREA)$/.test(a.tagName)&&a.closest('#view'))};
 function renderSeguro(){if(editando()){pendR=true;return}render()}

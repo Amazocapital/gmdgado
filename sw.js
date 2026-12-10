@@ -1,7 +1,7 @@
 // Service worker: guarda o aplicativo no aparelho para abrir sem internet.
 // Os DADOS não passam por aqui: ficam no localStorage e sobem pela API (/api), que nunca é guardada em cache.
 // Ao mudar a lista de arquivos, troque a VERSAO para os aparelhos baixarem tudo de novo.
-const VERSAO = 'confinamento-v6';
+const VERSAO = 'confinamento-v8';
 const ARQUIVOS = [
   './',
   'index.html',
@@ -11,6 +11,7 @@ const ARQUIVOS = [
   'icons/maskable-512.png',
   'icons/apple-touch-icon.png',
   'icons/favicon-48.png',
+  'icons/campo.webp',
   'fonts/barlow-400.woff2',
   'fonts/barlow-500.woff2',
   'fonts/barlow-600.woff2',
@@ -26,7 +27,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   e.waitUntil(
     caches.keys()
-      .then((nomes) => Promise.all(nomes.filter((n) => n !== VERSAO).map((n) => caches.delete(n))))
+      .then((nomes) => Promise.all(nomes.filter((n) => n.startsWith('confinamento-v') && n !== VERSAO).map((n) => caches.delete(n))))
       .then(() => self.clients.claim())
   );
 });
