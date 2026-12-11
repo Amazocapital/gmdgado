@@ -54,9 +54,9 @@ def test_cli_lanca_negocio_carga_e_estoque_com_autor(cli):
     assert carga["ok"], carga
     assert carga["resultado"]["entrada_de_estoque"]["valor"] == 3000 / 60 * 66 + 200
     assert carga["resultado"]["carga"]["obs"] == "[Lançado pelo Jarvis a pedido de Mateus]"
-    # peso da balança vale para estoque e valor; peso da nota só registra a quebra; descarga soma como o frete
+    # peso de descarga vale para estoque e valor; peso de saída só registra a quebra; descarga soma como o frete
     pesada = cli.executar({"ferramenta": "carga", "args": {
-        "negocio_id": nid, "situacao": "chegou", "data": "2026-01-11", "quantidade": 1180, "peso_nota": 1200, "frete": 100, "descarga": 50}})
+        "negocio_id": nid, "situacao": "chegou", "data": "2026-01-11", "quantidade": 1180, "peso_saida": 1200, "frete": 100, "descarga": 50}})
     assert pesada["ok"], pesada
     assert pesada["resultado"]["carga"]["qNf"] == 1200 and pesada["resultado"]["entrada_de_estoque"]["q"] == 1180
     assert pesada["resultado"]["entrada_de_estoque"]["valor"] == 1180 / 60 * 66 + 150
@@ -73,7 +73,7 @@ def test_cli_lanca_negocio_carga_e_estoque_com_autor(cli):
     eid = embarque["resultado"]["carga"]["id"]
     for peso in (548, 0):  # peso médio do embarque é opcional e pode ser limpo
         assert cli.executar({"ferramenta": "editar", "args": {"colecao": "cargas", "registro_id": eid, "campos": {"peso": peso}}})["ok"]
-    nota_no_gado = cli.executar({"ferramenta": "carga", "args": {"negocio_id": vid, "situacao": "chegou", "data": "2026-01-12", "quantidade": 20, "peso_nota": 500}})
+    nota_no_gado = cli.executar({"ferramenta": "carga", "args": {"negocio_id": vid, "situacao": "chegou", "data": "2026-01-12", "quantidade": 20, "peso_saida": 500}})
     assert nota_no_gado["ok"] is False
     resumo = cli.executar({"ferramenta": "resumo"})["resultado"]
     milho = [g for g in resumo["negocios_em_aberto"] if g["id"] == nid][0]

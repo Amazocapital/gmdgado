@@ -487,12 +487,16 @@ function negInfo(g){const gado=g.obj==='gado',it=gado?null:insumo(g.i),cs=cargas
 const cgId=c=>'cg_'+c.id,ltId=c=>'lt_'+c.id;
 // frete e descarga pagos à parte: entram no custo da entrada de estoque (insumo) ou na compra do lote (gado); na venda ficam registrados
 const extraCarga=c=>(c.frete||0)+(c.descarga||0);
-const camposFrete=(x,c)=>[{id:'frete',label:'Frete pago à parte (R$)',zero:1,val:c&&c.frete||0},{id:'descarga',label:(x.compra?'Descarga':'Carregamento')+' ou chapa (R$)',zero:1,val:c&&c.descarga||0}];
-// q é o que vale (peso da balança na chegada); qNf é o peso da nota, só para mostrar a quebra
-const campoNota=(x,c)=>x.compra&&!x.gado&&x.it.un==='kg'?[{id:'qNf',label:'Peso da nota (kg), se tiver',zero:1,val:c&&c.qNf||0}]:[];
+const camposFrete=(x,c)=>[{id:'frete',label:'Frete pago à parte (R$)',zero:1,val:c&&c.frete||0},{id:'descarga',label:'Chapa ou custo '+(x.compra?'da descarga':'do carregamento')+' (R$)',zero:1,val:c&&c.descarga||0}];
+// insumo em kg tem dois pesos: qNf = peso de saída (origem) e q = peso de descarga, que é o que vale para estoque e valor.
+// Sem peso de descarga (não pesou, ou ainda está a caminho), q repete o de saída.
+const doisPesos=x=>!x.gado&&x.it.un==='kg';
+const campoNota=(x,c)=>doisPesos(x)?[{id:'qNf',label:'Peso de saída (kg)',zero:1,val:c&&c.qNf||0}]:[];
+const campoQ=(x,val,dica)=>({id:'q',label:rotQ(x)+(doisPesos(x)&&dica?', se já descarregou':''),zero:doisPesos(x),val});
+const pesos=(x,o)=>{if(!doisPesos(x))return;if(!o.q&&!o.qNf)return 'Informe o peso de saída ou o peso de descarga.';if(!o.q)o.q=o.qNf};
 const campoPesoGado=(x,c)=>x.gado&&!x.compra?[{id:'peso',label:'Peso médio no embarque (kg), se pesou',zero:1,val:c&&c.peso||0}]:[];
-const rotQ=x=>x.gado?'Cabeças':x.it.un!=='kg'?`Quantidade (${x.it.un})`:x.compra?'Peso na balança (kg)':'Peso líquido (kg)';
-const quebraTxt=(x,c)=>{if(x.gado||!c.qNf)return '';if(c.qNf===c.q)return ' · peso igual ao da nota';const d=c.q-c.qNf;return ` · nota ${x.f(c.qNf)} · ${d<0?'quebra':'sobra'} de ${x.f(Math.abs(d))} (${n(Math.abs(d)/c.qNf*100,1)}%)`};
+const rotQ=x=>x.gado?'Cabeças':x.it.un!=='kg'?`Quantidade (${x.it.un})`:'Peso de descarga (kg)';
+const quebraTxt=(x,c)=>{if(x.gado||!c.qNf||c.st!=='chegou')return '';if(c.qNf===c.q)return ' · mesmo peso da saída';const d=c.q-c.qNf;return ` · saída ${x.f(c.qNf)} · ${d<0?'quebra':'sobra'} de ${x.f(Math.abs(d))} (${n(Math.abs(d)/c.qNf*100,1)}%)`};
 function ligarCarga(c){const g=S.negocios.find(x=>x.id===c.neg);if(!g||g.obj!=='insumo'||g.tipo!=='Compra')return;
   const id=cgId(c),k=S.compras.find(x=>x.id===id);
   if(c.st!=='chegou'){if(k)S.compras=S.compras.filter(x=>x!==k);if(c.compra)delete c.compra;return}
@@ -832,7 +836,7 @@ negocio(g){const x=negInfo(g),L=(a,b)=>b?`<div><span>${a}</span><span class="num
   <div class="row"><div><h2>${esc(x.nome)}</h2><div class="sub">${g.tipo==='Compra'?'Compra de':'Venda para'} ${esc(g.parte)}${g.doc?' · '+esc(g.doc):''}${g.tel?' · '+esc(g.tel):''}</div></div>
    <span class="pill ${!x.aberto?'':x.atrasado?'bad':x.saldo<=0?'ok':'warn'}">${g.status==='cancelado'?'cancelado':!x.aberto?'encerrado':x.saldo<=0?'entregue':x.atrasado?'atrasado':'em aberto'}</span></div>
   <div class="kv"><div><b>${x.f(x.tot)}</b><span>combinado</span></div><div><b>${x.f(x.rec)}</b><span>${x.compra?'recebido':'entregue'}</span></div><div><b>${x.f(x.saldo)}</b><span>saldo${x.via?' · '+x.f(x.via)+' a caminho':''}</span></div></div>
-  <div class="card"><div class="list">${L('Fechado em',df(g.data))}${L('Preço',x.preco)}${L('Valor total estimado',rs(x.valor,2))}${x.gado?L('Peso médio estimado',n(g.peso)+' kg'):L(x.compra?'Valor do que já chegou, pelo peso da balança':'Valor do que já saiu',x.rec?rs(x.rec/(g.emb||1)*g.pu,2):'')}
+  <div class="card"><div class="list">${L('Fechado em',df(g.data))}${L('Preço',x.preco)}${L('Valor total estimado',rs(x.valor,2))}${x.gado?L('Peso médio estimado',n(g.peso)+' kg'):L(x.compra?'Valor do que já chegou, pelo peso de descarga':'Valor do que já saiu',x.rec?rs(x.rec/(g.emb||1)*g.pu,2):'')}
    ${L('Frete e '+(x.compra?'descarga':'carregamento')+' das cargas',x.cs.some(extraCarga)?rs(x.cs.reduce((a,c)=>a+extraCarga(c),0),2):'')}
    ${L('Entrega até',g.entrega?df(g.entrega):'')}${L('Local de entrega',esc(g.local||''))}${L('Pagamento',esc(g.pag||''))}${L('Observações',esc(g.obs||''))}</div></div>
   <div class="acts">${x.aberto?`<button class="btn pri" data-act="novaCarga" data-id="${g.id}">${x.compra?'Nova carga':'Novo embarque'}</button>`:''}<button class="btn" data-act="editar" data-col="negocios" data-id="${g.id}">Editar negócio</button>
@@ -1055,9 +1059,9 @@ const ACT={
         cargasDe(x.id).forEach(c=>{ligarCarga(c);const l=gado&&x.tipo==='Compra'&&S.lotes.find(q=>q.id===c.lote);if(l)l.precoCompra=x.preco})})}, // o preço corrigido vale também para o lote que já entrou
    cargas(){const g=S.negocios.find(q=>q.id===x.neg);if(!g)return;const i=negInfo(g),ok=x.st==='chegou',T=(id,label,o)=>({id,label,type:'text',opt:1,val:x[id]||'',...o});
      sheet(i.compra?'Editar carga':'Editar embarque',x.lote?'Para corrigir cabeças ou peso do lote que entrou, edite o lote.':i.nome,[
-      ...(x.lote?[]:[{id:'data',label:ok?'Data':'Previsão',type:'date',val:x.data},{id:'q',label:rotQ(i),val:x.q},...campoNota(i,x),...campoPesoGado(i,x)]),
+      ...(x.lote?[]:[{id:'data',label:ok?'Data':'Previsão',type:'date',val:x.data},...campoNota(i,x),campoQ(i,x.q),...campoPesoGado(i,x)]),
       T('placa','Placa'),T('mot','Motorista'),T('nf',i.gado?'Nota fiscal ou GTA':'Nota fiscal'),...camposFrete(i,x),T('obs','Observações',{full:1})],
-      o=>{if(ok&&o.data>HOJE)return 'A data não pode ser futura.';if(o.placa)o.placa=o.placa.toUpperCase();if(i.gado&&o.q!=null){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(x,o);ligarCarga(x)})},
+      o=>{if(ok&&o.data>HOJE)return 'A data não pode ser futura.';if(!x.lote){const e=pesos(i,o);if(e)return e}if(o.placa)o.placa=o.placa.toUpperCase();if(i.gado&&o.q!=null){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(x,o);ligarCarga(x)})},
    silos(){sheet('Editar silo',insumo(x.i).nome,[{id:'nome',label:'Nome',type:'text',full:1,val:x.nome},{id:'cap',label:'Capacidade (t), se souber',zero:1,val:x.cap||0,full:1}],o=>{Object.assign(x,o)})},
    manejos(){sheet('Editar tarefa','',[{id:'tipo',label:'Tipo',opts:TIPOS_MANEJO.map(t=>[t,t]),val:x.tipo},{...dt,label:'Marcado para'},{id:'lote',label:'Lote',opts:[['','Geral (todo o confinamento)'],...S.lotes.filter(l=>l.status==='ativo'||l.id===x.lote).map(l=>[l.id,l.nome])],val:x.lote||'',opt:1,full:1},
       {id:'desc',label:'O que fazer',type:'text',opt:1,full:1,val:x.desc||''},{id:'resp',label:'Responsável',type:'text',opt:1,full:1,val:x.resp||''}],o=>{Object.assign(x,o)})},
@@ -1187,10 +1191,10 @@ const ACT={
  novaCarga(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const x=negInfo(g),T=(id,label,o)=>({id,label,type:'text',opt:1,...o}),loteNovo=x.gado&&x.compra;
   sheet(x.compra?'Nova carga':'Novo embarque',`${x.nome} · ${g.parte} · saldo de ${x.f(Math.max(0,x.saldo-x.via))}`,[
    {id:'st',label:'Situação',opts:x.compra?[['chegou','Já chegou'],['transito','A caminho']]:[['chegou','Já saiu'],['transito','Programado']]},{id:'data',label:'Data (ou previsão)',type:'date',val:HOJE},
-   T('placa','Placa'),T('mot','Motorista'),{id:'q',label:rotQ(x)},...campoNota(x),...campoPesoGado(x),T('nf',x.gado?'Nota fiscal ou GTA':'Nota fiscal'),
+   T('placa','Placa'),T('mot','Motorista'),...campoNota(x),campoQ(x,'',1),...campoPesoGado(x),T('nf',x.gado?'Nota fiscal ou GTA':'Nota fiscal'),
    ...camposFrete(x),T('obs','Observações',{full:1})],
    o=>{if(o.st==='chegou'&&o.data>HOJE)return 'Carga que já chegou não pode ter data futura. Escolha "A caminho" para lançar a previsão.';
-     const c={id:uid(),neg:g.id,...o,placa:o.placa.toUpperCase()};if(x.gado){c.q=Math.round(c.q);if(c.q<1)return 'Informe pelo menos 1 cabeça.'}
+     const e=pesos(x,o);if(e)return e;const c={id:uid(),neg:g.id,...o,placa:o.placa.toUpperCase()};if(x.gado){c.q=Math.round(c.q);if(c.q<1)return 'Informe pelo menos 1 cabeça.'}
      if(loteNovo&&c.st==='chegou'){c.st='transito';S.cargas.push(c);setTimeout(()=>ACT.chegou({id:c.id}),60);return} // gado que chegou: a próxima folha cria o lote
      S.cargas.push(c);ligarCarga(c)},'Registrar')},
  chegou(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;const g=S.negocios.find(x=>x.id===c.neg);if(!g)return;const x=negInfo(g);
@@ -1203,9 +1207,9 @@ const ACT={
       const l={id:ltId(c),status:'ativo',nome:o.nome,baia:o.baia,entrada:o.data,cab:Math.round(o.cab),pesoEnt:o.pesoEnt,precoCompra:g.preco,dieta:o.dieta,carga:c.id};
       S.lotes.push(l);Object.assign(c,{st:'chegou',data:o.data,q:l.cab,peso:o.pesoEnt,lote:l.id,frete:o.frete,descarga:o.descarga});toast('Lote criado: '+l.nome+'.')},'Criar lote')}
   sheet(x.compra?'Confirmar chegada':'Confirmar saída',`${x.nome} · ${g.parte}${c.placa?' · placa '+c.placa:''}`,[
-   {id:'data',label:'Data',type:'date',val:HOJE},{id:'q',label:rotQ(x),val:c.q},...campoNota(x,c),...campoPesoGado(x,c),
+   {id:'data',label:'Data',type:'date',val:HOJE},...campoNota(x,c.qNf?c:{qNf:c.q}),campoQ(x,c.q),...campoPesoGado(x,c),
    {id:'nf',label:x.gado?'Nota fiscal ou GTA':'Nota fiscal',type:'text',opt:1,val:c.nf||''},...camposFrete(x,c)],
-   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';if(x.gado){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(c,o,{st:'chegou'});ligarCarga(c)},'Confirmar')},
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';const e=pesos(x,o);if(e)return e;if(x.gado){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(c,o,{st:'chegou'});ligarCarga(c)},'Confirmar')},
  excluirCarga(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;
   sheet('Excluir esta carga?',c.lote?'O lote que entrou com ela continua cadastrado. Só o registro da carga é apagado.'+(extraCarga(c)?` O frete e a descarga dela (${rs(extraCarga(c),2)}) saem do custo de compra do lote.`:''):c.compra?'A entrada correspondente sai do estoque e os cálculos são refeitos.':'O registro da carga é apagado.',[],
    ()=>{S.compras=S.compras.filter(x=>x.carga!==c.id);S.cargas=S.cargas.filter(x=>x!==c)},'Excluir')},
