@@ -654,10 +654,15 @@ function carregarAss(id){if(!Y.token||!navigator.onLine)return;const key=assK(id
 const linkAss=t=>new URL('assinar/'+t,location.href).href;
 function imprimirPc(html,titulo){document.getElementById('print').innerHTML=html;const t=document.title;document.title=titulo;
   if(typeof print==='function'){print();setTimeout(()=>{document.title=t},500)}else{document.title=t;toast('Este aparelho não imprime direto. Use "Copiar texto".')}}
-// depois de criar o link: o toque no botão abre o WhatsApp já com a mensagem (precisa ser um toque, senão o navegador bloqueia)
-function linkPronto(g,token,tel){const url=linkAss(token),x=negInfo(g),fone=foneWa(tel);
-  const msg=`Olá, ${g.parte}! Segue o pré-contrato do nosso negócio de ${x.nome.toLowerCase()} (ref. ${refNeg(g)}) para você conferir e assinar pelo celular: ${url}`;
+const msgAss=(g,url)=>`Olá, ${g.parte}! Segue o pré-contrato do nosso negócio de ${negInfo(g).nome.toLowerCase()} (ref. ${refNeg(g)}) para você conferir e assinar pelo celular: ${url}`;
+// abre o WhatsApp do aparelho direto na conversa, com a mensagem pronta; ainda vale o toque do botão (o navegador dá alguns segundos).
+// Se o app não abrir (computador sem WhatsApp, navegador que bloqueou), a página continua visível e aparece a tela com o link.
+function abrirWhats(g,token,tel){const url=linkAss(token),fone=foneWa(tel);
   try{navigator.clipboard.writeText(url).catch(()=>{})}catch(e){}
+  location.href='whatsapp://send?'+(fone?'phone='+fone+'&':'')+'text='+encodeURIComponent(msgAss(g,url));
+  setTimeout(()=>{if(!document.hidden)linkPronto(g,token,tel)},1600)}
+// plano B: o toque em "Abrir WhatsApp" usa o endereço wa.me (abre o app ou o WhatsApp Web)
+function linkPronto(g,token,tel){const url=linkAss(token),fone=foneWa(tel),msg=msgAss(g,url);
   sheet('Link pronto',`${fone?'Toque em "Abrir WhatsApp" para mandar a mensagem para '+g.parte+'.':'Sem número de WhatsApp: toque em "Abrir WhatsApp" e escolha o contato.'} O link também foi copiado.`,
    [{id:'link',label:'Link de assinatura',type:'text',opt:1,full:1,val:url}],()=>{window.open('https://wa.me/'+fone+'?text='+encodeURIComponent(msg),'_blank','noopener')},'Abrir WhatsApp')}
 const foneWa=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};
@@ -1375,8 +1380,8 @@ const ACT={
    {id:'tel',label:'WhatsApp de '+esc(g.parte)+' (com DDD)',type:'text',opt:1,full:1,val:g.tel||''},
    {id:'extra',label:'Condição adicional no contrato (opcional)',type:'area',opt:1,full:1,val:''}],
    async o=>{let r;try{r=await api('assinaturas',{neg:g.id,doc:contratoDoc(g,o.extra)})}catch(e){return e.msg||'Não foi possível criar o link.'}
-     delete ASS[assK(g.id)];if(o.tel&&!g.tel)g.tel=o.tel;setTimeout(()=>linkPronto(g,r.token,o.tel),80)},'Criar link')},
- reenviarAss(d){const g=S.negocios.find(x=>x.id===d.id),p=assL(d.id).find(q=>q.status==='pendente');if(g&&p)linkPronto(g,p.token,g.tel)},
+     delete ASS[assK(g.id)];if(o.tel&&!g.tel)g.tel=o.tel;abrirWhats(g,r.token,o.tel)},'Enviar no WhatsApp')},
+ reenviarAss(d){const g=S.negocios.find(x=>x.id===d.id),p=assL(d.id).find(q=>q.status==='pendente');if(g&&p)abrirWhats(g,p.token,g.tel)},
  cancelarAss(d){const p=assL(d.id).find(q=>q.status==='pendente');if(!p)return;
   sheet('Cancelar o link?','Quem abrir o link depois disso vê que ele não vale mais. Dá para enviar um novo quando quiser.',[],
    async()=>{try{await api('assinaturas/'+p.token+'/cancelar',{})}catch(e){return e.msg||'Não foi possível cancelar.'}delete ASS[assK(d.id)];toast('Link cancelado.')},'Cancelar link')},
