@@ -9,7 +9,7 @@ export const ARQUIVO_USUARIOS = path.join(PASTA, 'whatsapp.json');
 export const ARQUIVO_AUDITORIA = path.join(PASTA, 'auditoria.jsonl');
 
 const LEITURA = ['guia', 'resumo', 'listar'];
-const ESCRITA = ['insumo_criar', 'negocio_insumo', 'negocio_gado', 'carga', 'manejo', 'editar'];
+const ESCRITA = ['insumo_criar', 'negocio_insumo', 'negocio_gado', 'carga', 'chegada_gado', 'pesagem', 'manejo', 'editar'];
 const texto = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
 
 // Só número de telefone: "+55 33 9...", "5533...@s.whatsapp.net", "whatsapp:+55...". LID e grupo não servem.
@@ -87,10 +87,12 @@ export function criarFerramenta(ctx, { ponte, configuracao = lerConfiguracao, ao
       'Lançamentos, em `dados`: negocio_insumo {operacao: Compra|Venda, item, parte, quantidade, kg_por_unidade: 1000|60|40|30|25|1, preco_por_unidade, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
       'negocio_gado {operacao, categoria, parte, cabecas, peso_medio_kg, preco_arroba, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
       'carga {negocio_id, situacao: transito|chegou, data, quantidade, placa?, motorista?, nota_fiscal?, frete?, descarga?, peso_saida?, obs?} (insumo em kg: quantidade = peso de descarga, que é o que vale, ou o de saída se ainda não descarregou; peso_saida = peso na origem; frete e descarga são custos em R$, em qualquer carga); manejo {tipo, data, descricao?, lote_id?, responsavel?, obs?}; ' +
+      'chegada_gado {negocio_id, data, baia_id, dieta_id, pesos? (lista dos pesos um a um em kg, ou o texto copiado do caderno), cabecas?, peso_medio_kg?, nome_lote?, carga_id?, placa?, motorista?, nota_fiscal?, frete?, descarga?, obs?} (gado comprado que chegou: cria o lote; com pesos, o peso médio é a média da lista); ' +
+      'pesagem {lote_id, data, pesos? ou peso_medio_kg?}; ' +
       'insumo_criar {nome, categoria?, unidade?, materia_seca?}; editar {colecao, registro_id, campos}. Datas AAAA-MM-DD. ' +
       'Antes de lançar, mostre o resumo do que será gravado e peça a confirmação de quem pediu; só então chame com confirmado=true. ' +
       'Nunca invente preço, quantidade, peso, data ou nome: pergunte o que faltar; estimativa vai em obs. Consulte resumo antes de criar, para não duplicar. ' +
-      'Não apaga registros, não faz pagamento e não recebe gado comprado (isso é feito no aplicativo).',
+      'Pesos lidos de foto ou caderno: repita a lista para quem pediu conferir antes de lançar. Não apaga registros e não faz pagamento.',
     parameters: { type: 'object', additionalProperties: false, required: ['action'], properties: {
       action: { type: 'string', enum: [...LEITURA, ...ESCRITA] },
       dados: { type: 'object', description: 'Campos da ação. Só o que foi informado ou confirmado por quem pediu.' },

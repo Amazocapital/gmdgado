@@ -67,8 +67,8 @@ ali primeiro, por isso funciona sem internet.
 | `baias` | `id`, `nome`, `cap` |
 | `insumos` | `id`, `nome`, `ms` (%), `cat` (Alimento, Medicamento, Outro), `un` (kg, dose, frasco, litro, unidade) |
 | `dietas` | `id`, `nome`, `comp` [{`i` insumo, `p` % da matéria natural}] |
-| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`}, `parciais` [{`id`, `data`, `cab`, `peso`, `rend`, `preco`}] |
-| `pesagens` | `id`, `lote`, `data`, `peso` |
+| `lotes` | `id`, `nome`, `baia`, `entrada`, `cab`, `pesoEnt`, `precoCompra`, `dieta`, `status`, `saida`, `venda` {`cab`, `peso`, `rend`, `preco`}, `parciais` [{`id`, `data`, `cab`, `peso`, `rend`, `preco`}], `pesosEnt` (pesos de entrada um a um, kg; opcional, `pesoEnt` é a média) |
+| `pesagens` | `id`, `lote`, `data`, `peso`, `pesos` (um a um, kg; opcional, `peso` é a média) |
 | `tratos` | `id`, `lote`, `data`, `kg`, `dieta` |
 | `leituras` | `id` (`lote_data`), `lote`, `data`, `nota` (0 a 4) |
 | `sanidade` | `id`, `lote`, `data`, `tipo`, `produto`, `cab`, `custo`, `i` e `q` (item e quantidade baixados do estoque, opcionais) |

@@ -20,11 +20,12 @@ assinado pelo usuário dono do token.
 | `gmd_negocio_insumo` | Compra ou venda combinada de insumo. |
 | `gmd_negocio_gado` | Compra ou venda combinada de gado. |
 | `gmd_carga` | Caminhão de um negócio, a caminho ou já chegado. Insumo que chega entra no estoque. |
+| `gmd_chegada_gado` | Chegada de gado comprado: cria o lote (baia, dieta) e fecha a carga. Aceita os pesos um a um. |
+| `gmd_pesagem` | Pesagem de um lote, pelo peso médio ou pela lista dos pesos um a um. |
 | `gmd_manejo` | Agenda uma tarefa de manejo. |
 | `gmd_editar` | Altera campos de negócios, cargas, manejos, itens, silos e baias. |
 
-Fora de propósito: apagar registros, pagamentos, usuários e senhas, e a chegada de gado comprado (cria lote, com
-baia e dieta; é feita no aplicativo). Estoque atual, GMD e custos continuam sendo calculados só no aplicativo.
+Fora de propósito: apagar registros, pagamentos, usuários e senhas. Estoque atual, GMD e custos continuam sendo calculados só no aplicativo.
 
 ## Configuração
 

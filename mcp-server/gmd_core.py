@@ -44,8 +44,8 @@ Fluxo: NEGÓCIO (o que foi combinado) -> CARGA (cada caminhão) -> estoque ou lo
 - Compra de insumo: a carga com situação "chegou" cria a entrada de estoque (coleção compras, id cg_<carga>)
   pelo preço do negócio mais o frete e a descarga. Antes disso o negócio aparece no app como "a receber".
   O que vale para o estoque e para o valor é o peso de descarga (q); o peso de saída (qNf) só mostra a quebra.
-- Compra de gado: vira lote só na chegada, e isso é feito no aplicativo (precisa de baia e dieta). Frete e descarga
-  da carga entram no custo de compra do lote.
+- Compra de gado: vira lote na chegada (gmd_chegada_gado, ou no aplicativo), com baia e dieta. Frete e descarga
+  da carga entram no custo de compra do lote. Se pesaram cada animal, mande a lista: o peso médio sai dela.
 - Venda: fica registrada, não mexe no estoque. Frete e carregamento ficam anotados no embarque.
 
 Coleções e campos principais (datas AAAA-MM-DD, valores em reais, pesos em kg):
@@ -57,7 +57,9 @@ Coleções e campos principais (datas AAAA-MM-DD, valores em reais, pesos em kg)
   só insumo em kg), frete e descarga (R$ pagos à parte; descarga = custo da chapa, ou do carregamento na venda), peso (kg médio, só gado), obs.
 - manejos: tipo, data (marcado para), lote ("" = geral), desc, resp, feito (data), obs.
 - insumos: nome, cat (Alimento|Medicamento|Outro), un (kg|dose|frasco|litro|unidade), ms (% de matéria seca).
-- lotes: nome, baia, entrada, cab, pesoEnt, precoCompra (R$/@), dieta, status (ativo|encerrado).
+- lotes: nome, baia, entrada, cab, pesoEnt, precoCompra (R$/@), dieta, status (ativo|encerrado), pesosEnt (lista dos
+  pesos de entrada um a um, em kg, quando pesaram cada animal; pesoEnt é a média dela).
+- pesagens: lote, data, peso (kg médio), pesos (lista um a um, opcional; peso é a média dela).
 - compras: entradas de estoque (i, q, valor, data, forn). silos, baias, dietas, pesagens, tratos, sanidade,
   saidas, despesas: use gmd_listar para ver.
 
@@ -65,7 +67,8 @@ Regras:
 - Não invente dado. O que for estimativa ou estiver pendente vai escrito em obs, dizendo de onde veio.
 - Antes de criar, use gmd_resumo ou gmd_listar para não duplicar um negócio que já existe.
 - Não há ferramenta para apagar: exclusão é feita por uma pessoa, no aplicativo.
-- Preço e quantidade "mais ou menos" entram como estimativa; o peso real é lançado na carga."""
+- Preço e quantidade "mais ou menos" entram como estimativa; o peso real é lançado na carga.
+- Lista de pesos copiada de caderno: confira com quem pediu os números de leitura duvidosa antes de lançar."""
 
 class Falha(Exception):
     pass
@@ -247,6 +250,47 @@ def _campo(regra, valor, campo, estado):
     return valor
 
 
+PESO_MIN, PESO_MAX = 30, 1500
+_NUMERO = re.compile(r"\d+(?:[.,]\d{1,2}(?!\d))?")
+
+
+def _pesos(valor):
+    """Lista de pesos um a um (kg), a mesma regra do aplicativo: aceita lista de números ou texto. Número abaixo de
+    30 kg é marcação do caderno (o "01-" de "01-346") e fica de fora; vírgula com 1 ou 2 casas é decimal."""
+    if valor in (None, "", []):
+        return None
+    if isinstance(valor, str):
+        lista = [float(m.replace(",", ".")) for m in _NUMERO.findall(valor)]
+        lista = [p for p in lista if p >= PESO_MIN]
+    elif isinstance(valor, list):
+        lista = []
+        for p in valor:
+            if isinstance(p, bool) or not isinstance(p, (int, float)) or p != p or not PESO_MIN <= p <= PESO_MAX:
+                raise Falha("Cada peso da lista precisa ser um número de %d a %d kg (veio %r)." % (PESO_MIN, PESO_MAX, p))
+            lista.append(p)
+    else:
+        raise Falha("pesos precisa ser uma lista de números ou um texto com os pesos.")
+    if not lista:
+        raise Falha("Não achei nenhum peso na lista.")
+    if len(lista) > 2000:
+        raise Falha("A lista passa de 2.000 pesos.")
+    acima = [p for p in lista if p > PESO_MAX]
+    if acima:
+        raise Falha("O peso %g kg parece errado. Confira a lista." % acima[0])
+    return [int(p) if p == int(p) else p for p in lista]
+
+
+def _media(lista):
+    return round(sum(lista) / len(lista), 1)
+
+
+def _resumo_pesos(lista):
+    media = _media(lista)
+    return {"pesados": len(lista), "total_kg": round(sum(lista), 1), "media_kg": media, "media_arrobas": round(media / 30, 2),
+            "menor_kg": min(lista), "maior_kg": max(lista),
+            "uniformidade_pct": round(sum(1 for p in lista if abs(p - media) <= media * 0.1) / len(lista) * 100, 1)}
+
+
 def _achar_insumo(estado, item):
     item = (item or "").strip()
     if item in estado["insumos"]:
@@ -316,7 +360,8 @@ def gmd_resumo() -> dict:
         "confinamento": (eu.get("farm") or {}).get("nome"), "usuario": (eu.get("user") or {}).get("nome"),
         "papel": estado["_papel"], "somente_leitura": SOMENTE_LEITURA, "hoje": hoje,
         "lotes_ativos": [{"id": l["id"], "nome": l.get("nome"), "cabecas_entrada": l.get("cab"), "entrada": l.get("entrada"),
-                          "peso_entrada_kg": l.get("pesoEnt"), "baia": estado["baias"].get(l.get("baia"), {}).get("nome")}
+                          "peso_entrada_kg": l.get("pesoEnt"), "pesados_na_entrada": len(l.get("pesosEnt") or []) or None,
+                          "baia": estado["baias"].get(l.get("baia"), {}).get("nome")}
                          for l in estado["lotes"].values() if l.get("status") == "ativo"],
         "negocios_em_aberto": [n for n in negocios if n["status"] == "aberto"],
         "negocios_encerrados": sum(1 for n in negocios if n["status"] != "aberto"),
@@ -426,7 +471,7 @@ def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, plac
     em kg), para o app mostrar a quebra. frete e descarga: R$ pagos à parte, aceitos em qualquer carga (descarga
     aqui é o custo da chapa, não um peso; na venda, o custo do carregamento).
     Compra de insumo que chegou entra no estoque pelo preço do negócio mais frete e descarga.
-    Chegada de gado comprado não é aceita aqui: ela cria o lote, com baia e dieta, e deve ser feita no aplicativo."""
+    Chegada de gado comprado não é aceita aqui: ela cria o lote, com baia e dieta; use gmd_chegada_gado."""
     if situacao not in ("transito", "chegou"):
         raise Falha('situacao deve ser "transito" ou "chegou".')
     estado = _estado()
@@ -437,8 +482,7 @@ def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, plac
         raise Falha("Este negócio não está em aberto.")
     gado = negocio.get("obj") == "gado"
     if gado and negocio.get("tipo") == "Compra" and situacao == "chegou":
-        raise Falha('A chegada de gado comprado cria um lote (baia, dieta, peso na chegada). Registre como "transito" '
-                    "aqui e confirme a chegada no aplicativo.")
+        raise Falha('A chegada de gado comprado cria um lote (baia, dieta, peso na chegada): use gmd_chegada_gado.')
     _positivo(quantidade, "A quantidade")
     if gado and quantidade != int(quantidade):
         raise Falha("No gado a quantidade é em cabeças inteiras.")
@@ -461,6 +505,96 @@ def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, plac
         registros.append(("compras", "cg_" + rid, entrada))
     estado = _gravar(registros)
     return {"status": "ok", "carga": carga, "entrada_de_estoque": entrada, "negocio": _negocio_resumo(estado, negocio)}
+
+
+@_seguro
+def gmd_chegada_gado(negocio_id: str, data: str, baia_id: str, dieta_id: str, cabecas: int = 0, peso_medio_kg: float = 0,
+                     pesos: list | str | None = None, nome_lote: str = "", carga_id: str = "", placa: str = "",
+                     motorista: str = "", nota_fiscal: str = "", frete: float = 0, descarga: float = 0, obs: str = "") -> dict:
+    """Chegada de gado comprado: cria o lote (com a baia e a dieta inicial) e registra a carga como chegada, igual
+    ao aplicativo. O preço do lote é o do negócio. pesos: lista dos pesos um a um em kg (ou o texto copiado do
+    caderno); com ela o peso médio é a média da lista e cabecas, se vazio, é o tamanho dela. Sem lista, informe
+    peso_medio_kg e cabecas. carga_id: a carga "transito" que chegou, se ela foi lançada antes; vazio cria a carga.
+    baia_id e dieta_id: veja gmd_listar baias / dietas. frete e descarga (R$) entram no custo de compra do lote."""
+    estado = _estado()
+    negocio = estado["negocios"].get(negocio_id)
+    if not negocio:
+        raise Falha("Negócio não encontrado. Veja os ids em gmd_resumo.")
+    if negocio.get("obj") != "gado" or negocio.get("tipo") != "Compra":
+        raise Falha("Chegada de gado só vale para negócio de compra de gado.")
+    if negocio.get("status") != "aberto":
+        raise Falha("Este negócio não está em aberto.")
+    if baia_id not in estado["baias"]:
+        raise Falha("Baia não encontrada. Ids: %s." % ", ".join("%s (%s)" % (b["id"], b.get("nome")) for b in estado["baias"].values()))
+    if dieta_id not in estado["dietas"]:
+        raise Falha("Dieta não encontrada. Ids: %s." % ", ".join("%s (%s)" % (d["id"], d.get("nome")) for d in estado["dietas"].values()))
+    lista = _pesos(pesos)
+    if isinstance(cabecas, bool) or not isinstance(cabecas, int) or cabecas < 0:
+        raise Falha("cabecas precisa ser um número inteiro de cabeças.")
+    cab = cabecas or (len(lista) if lista else 0)
+    if cab < 1:
+        raise Falha("Informe as cabeças que chegaram (ou a lista de pesos).")
+    if lista:
+        if len(lista) > cab:
+            raise Falha("A lista tem %d pesos, mas são %d cabeças. Confira." % (len(lista), cab))
+        peso = _media(lista)
+    else:
+        peso = _positivo(peso_medio_kg, "O peso médio")
+    if carga_id:
+        carga = estado["cargas"].get(carga_id)
+        if not carga or carga.get("neg") != negocio_id:
+            raise Falha("Carga não encontrada neste negócio.")
+        if carga.get("st") == "chegou" or carga.get("lote"):
+            raise Falha("Esta carga já chegou.")
+        carga = dict(carga)
+    else:
+        carga = {"neg": negocio_id, "id": _uid("carga")}
+    lote_id = "lt_" + carga["id"]
+    if lote_id in estado["lotes"]:
+        raise Falha("Esta carga já virou lote.")
+    entrada = _data(data, "a data da chegada", futura=False)
+    nome = _texto(nome_lote, "O nome do lote", maximo=40) or ("%s %s" % (negocio.get("desc") or "Lote", negocio.get("parte", "")))[:40]
+    carga.update({"st": "chegou", "data": entrada, "q": cab, "peso": peso, "lote": lote_id,
+                  "frete": _positivo(frete, "O frete", zero=True), "descarga": _positivo(descarga, "A descarga", zero=True)})
+    for campo, valor, maximo in (("placa", placa, 12), ("mot", motorista, 80), ("nf", nota_fiscal, 60)):
+        if valor:
+            carga[campo] = _texto(valor, "O campo " + campo, maximo=maximo).upper() if campo == "placa" else _texto(valor, "O campo " + campo, maximo=maximo)
+        carga.setdefault(campo, "")
+    if obs:
+        carga["obs"] = (("%s %s" % (carga.get("obs") or "", _texto(obs, "A observação"))).strip())[:2000]
+    carga.setdefault("obs", "")
+    lote = {"id": lote_id, "status": "ativo", "nome": nome, "baia": baia_id, "entrada": entrada, "cab": cab, "pesoEnt": peso,
+            "precoCompra": negocio.get("preco"), "dieta": dieta_id, "carga": carga["id"]}
+    if lista:
+        lote["pesosEnt"] = lista
+    estado = _gravar([("cargas", carga["id"], carga), ("lotes", lote_id, lote)])
+    valor = cab * peso / 30 * (negocio.get("preco") or 0)
+    return {"status": "ok", "lote": {k: v for k, v in lote.items() if k != "pesosEnt"}, "carga": carga,
+            "pesos": _resumo_pesos(lista) if lista else None, "valor_da_compra": round(valor, 2),
+            "frete_e_descarga": carga["frete"] + carga["descarga"], "negocio": _negocio_resumo(estado, negocio)}
+
+
+@_seguro
+def gmd_pesagem(lote_id: str, data: str, peso_medio_kg: float = 0, pesos: list | str | None = None) -> dict:
+    """Pesagem de um lote ativo. pesos: lista dos pesos um a um em kg (ou o texto copiado do caderno); com ela o
+    peso médio é a média da lista. Sem lista, informe peso_medio_kg. A data vem depois da entrada e não é futura."""
+    estado = _estado()
+    lote = estado["lotes"].get(lote_id)
+    if not lote or lote.get("status") != "ativo":
+        raise Falha("Lote ativo não encontrado. Veja os ids em gmd_resumo.")
+    dia = _data(data, "a data", futura=False)
+    if dia <= lote.get("entrada", ""):
+        raise Falha("A pesagem precisa ser depois da entrada do lote (%s)." % lote.get("entrada"))
+    lista = _pesos(pesos)
+    if lista and len(lista) > (lote.get("cab") or 0):
+        raise Falha("A lista tem %d pesos, mas o lote entrou com %d cabeças." % (len(lista), lote.get("cab") or 0))
+    registro = {"lote": lote_id, "data": dia, "peso": _media(lista) if lista else _positivo(peso_medio_kg, "O peso médio")}
+    if lista:
+        registro["pesos"] = lista
+    rid = _uid("pesagem")
+    _gravar([("pesagens", rid, registro)])
+    return {"status": "ok", "registro": {"id": rid, "lote": lote_id, "data": dia, "peso": registro["peso"]},
+            "pesos": _resumo_pesos(lista) if lista else None}
 
 
 @_seguro
@@ -528,7 +662,7 @@ def gmd_editar(colecao: str, registro_id: str, campos: dict) -> dict:
         for carga in afetadas:
             negocio = estado["negocios"].get(carga.get("neg"), {})
             if negocio.get("obj") == "gado" and negocio.get("tipo") == "Compra" and carga.get("st") == "chegou" and not carga.get("lote"):
-                raise Falha("A chegada de gado comprado é feita no aplicativo, porque cria o lote.")
+                raise Falha("A chegada de gado comprado cria o lote: use gmd_chegada_gado.")
             entrada, cid = _entrada_da_carga(estado, carga), "cg_" + carga["id"]
             if entrada:
                 registros.append(("compras", cid, {**estado["compras"].get(cid, {}), **entrada}))
@@ -539,4 +673,4 @@ def gmd_editar(colecao: str, registro_id: str, campos: dict) -> dict:
 
 
 FERRAMENTAS = (gmd_guia, gmd_resumo, gmd_listar, gmd_insumo_criar, gmd_negocio_insumo, gmd_negocio_gado, gmd_carga,
-               gmd_manejo, gmd_editar)
+               gmd_chegada_gado, gmd_pesagem, gmd_manejo, gmd_editar)

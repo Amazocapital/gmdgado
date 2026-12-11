@@ -95,7 +95,7 @@ def test_cli_recusa_pedido_invalido_sem_gravar(cli):
         "operacao": "Compra", "categoria": "Boi magro", "parte": "Fulano", "cabecas": 10, "peso_medio_kg": 330, "preco_arroba": 360}})
     chegada = cli.executar({"ferramenta": "carga", "args": {
         "negocio_id": gado["resultado"]["negocio"]["id"], "situacao": "chegou", "data": "2026-01-10", "quantidade": 10}})
-    assert chegada["ok"] is False and "aplicativo" in chegada["mensagem"]
+    assert chegada["ok"] is False and "gmd_chegada_gado" in chegada["mensagem"]
     assert cli.executar({"ferramenta": "listar", "args": {"colecao": "cargas"}})["resultado"]["total"] == 0
 
 
@@ -146,3 +146,34 @@ def test_cli_le_stdin_e_responde_uma_linha_ascii(cli, monkeypatch, capsys):
     assert cli.main() == 0
     saida = capsys.readouterr().out
     assert saida.count("\n") == 1 and saida.isascii() and json.loads(saida)["ok"] is True
+
+
+def test_chegada_de_gado_com_pesos_um_a_um_cria_lote_e_pesagem(cli, client, headers):
+    client.post("/api/sync", json={"since": 0, "changes": [
+        {"col": "baias", "id": "b1", "data": {"id": "b1", "nome": "Baia 1", "cap": 120}, "ts": 1},
+        {"col": "dietas", "id": "ad", "data": {"id": "ad", "nome": "Adaptação", "comp": []}, "ts": 1}]}, headers=headers)
+    negocio = cli.executar({"ferramenta": "negocio_gado", "args": {
+        "operacao": "Compra", "categoria": "boi magro", "parte": "Maurílio", "cabecas": 4, "peso_medio_kg": 300, "preco_arroba": 390}})
+    nid = negocio["resultado"]["negocio"]["id"]
+    chegada = lambda **a: cli.executar({"ferramenta": "chegada_gado", "autor": "Mateus", "args": {
+        "negocio_id": nid, "data": "2026-12-10", "baia_id": "b1", "dieta_id": "ad", **a}})
+    primeira = chegada(pesos="01-346\n01-332 01- 404")  # texto do caderno: o "01-" fica de fora
+    assert primeira["ok"], primeira
+    lotes = cli.executar({"ferramenta": "listar", "args": {"colecao": "lotes"}})["resultado"]["registros"]
+    assert lotes[0]["pesosEnt"] == [346, 332, 404] and lotes[0]["cab"] == 3 and lotes[0]["pesoEnt"] == 360.7
+    assert lotes[0]["precoCompra"] == 390 and lotes[0]["id"] == "lt_" + lotes[0]["carga"]
+    carga = cli.executar({"ferramenta": "listar", "args": {"colecao": "cargas"}})["resultado"]["registros"][0]
+    assert carga["st"] == "chegou" and carga["lote"] == lotes[0]["id"] and carga["q"] == 3 and carga["peso"] == 360.7
+    assert carga["obs"] == "[Lançado pelo Jarvis a pedido de Mateus]"
+    for errado in ({"pesos": [346, 2000]}, {"pesos": [346, 332], "cabecas": 1}, {"pesos": "sem números"},
+                   {"pesos": [346], "baia_id": "b9"}, {"pesos": [346], "data": "2999-01-01"}, {"cabecas": 2}):
+        assert chegada(**errado)["ok"] is False, errado
+    certo = chegada(cabecas=1, peso_medio_kg=410.5, frete=300)
+    assert certo["ok"], certo
+    assert certo["resultado"]["valor_da_compra"] == round(410.5 / 30 * 390, 2) and certo["resultado"]["frete_e_descarga"] == 300
+    pesagem = cli.executar({"ferramenta": "pesagem", "args": {"lote_id": lotes[0]["id"], "data": "2026-12-11", "pesos": [350, 340.5, 410]}})
+    assert pesagem["ok"], pesagem
+    assert pesagem["resultado"]["registro"]["peso"] == 366.8 and pesagem["resultado"]["pesos"]["pesados"] == 3
+    assert cli.executar({"ferramenta": "pesagem", "args": {"lote_id": lotes[0]["id"], "data": "2026-12-10", "peso_medio_kg": 400}})["ok"] is False
+    gravada = cli.executar({"ferramenta": "listar", "args": {"colecao": "pesagens"}})["resultado"]["registros"][0]
+    assert gravada["pesos"] == [350, 340.5, 410]

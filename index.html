@@ -91,6 +91,9 @@ h3{font:600 22px/1.12 var(--disp);color:var(--ink);margin:10px 0 0}
 .alert{display:block;border-left:4px solid var(--warn);background:var(--warn-soft);border-radius:8px;padding:10px 12px;font-size:14px;color:inherit;text-decoration:none}
 .alert.bad{border-color:var(--bad);background:var(--bad-soft)}
 .alert.info{border-color:var(--acc);background:var(--acc-soft)}
+.hist{display:grid;gap:5px;margin:10px 0 6px}.hist>div{display:grid;grid-template-columns:96px 1fr 26px;gap:8px;align-items:center;font-size:13px}
+.hist .bar{height:10px}.hist>div>span:last-child{text-align:right}
+details summary{cursor:pointer;margin-top:4px}
 .bar{height:8px;background:var(--soft);border-radius:99px;overflow:hidden;display:flex}
 .bar i{display:block;height:100%;background:var(--acc);border-radius:99px;transition:width .3s}
 .bar i.a{background:var(--acc)}.bar i.b{background:var(--ok)}.bar i.c{background:var(--mute)}
@@ -494,6 +497,24 @@ const doisPesos=x=>!x.gado&&x.it.un==='kg';
 const campoNota=(x,c)=>doisPesos(x)?[{id:'qNf',label:'Peso de saída (kg)',zero:1,val:c&&c.qNf||0}]:[];
 const campoQ=(x,val,dica)=>({id:'q',label:rotQ(x)+(doisPesos(x)&&dica?', se já descarregou':''),zero:doisPesos(x),val});
 const pesos=(x,o)=>{if(!doisPesos(x))return;if(!o.q&&!o.qNf)return 'Informe o peso de saída ou o peso de descarga.';if(!o.q)o.q=o.qNf};
+// pesos um a um: lista digitada ou colada (um por linha, ou separados por espaço, vírgula ou ponto e vírgula).
+// Número abaixo de 30 kg é marcação do caderno (o "01-" de "01-346") e fica de fora; vírgula com 1 ou 2 casas é decimal.
+const PESO_MIN=30,PESO_MAX=1500;
+function lerPesos(t){t=String(t||'').trim();if(!t)return null;
+  const v=[...t.matchAll(/\d+(?:[.,]\d{1,2}(?!\d))?/g)].map(m=>parseFloat(m[0].replace(',','.'))).filter(p=>p>=PESO_MIN);
+  if(!v.length)return 'Não achei nenhum peso na lista.';if(v.length>2000)return 'A lista passa de 2.000 pesos.';
+  const g=v.find(p=>p>PESO_MAX);return g?`O peso ${n(g)} kg parece errado. Confira a lista.`:v}
+const mediaPesos=v=>Math.round(v.reduce((a,p)=>a+p,0)/v.length*10)/10;
+const campoPesos=(val,label)=>({id:'pesos',label:label||'Ou os pesos um a um (kg), se pesou cada animal',type:'area',opt:1,full:1,val:val?val.join('\n'):''});
+// lê a lista do formulário: o peso médio passa a ser a média dela; sem lista, vale o peso médio digitado (campo k)
+function pesosDoForm(o,k,cab){const v=lerPesos(o.pesos);delete o.pesos;if(typeof v==='string')return {erro:v};
+  if(v){if(cab&&v.length>cab)return {erro:`A lista tem ${v.length} pesos, mas são ${cab} cabeças. Confira a lista ou o número de cabeças.`};o[k]=mediaPesos(v)}
+  else if(!(o[k]>0))return {erro:'Informe o peso médio ou a lista de pesos.'};return {v}}
+// distribuição de uma lista: uniformidade = % dos animais a até 10% da média; faixas de 30 kg (1 @)
+function distrib(v){const s=[...v].sort((a,b)=>a-b),med=mediaPesos(s),min=s[0],max=s[s.length-1];
+  const unif=s.filter(p=>Math.abs(p-med)<=med*.1).length/s.length*100,f0=Math.floor(min/30),f1=Math.floor(max/30),fx=[];
+  for(let k=f0;k<=f1;k++)fx.push({de:k*30,ate:k*30+29,q:s.filter(p=>Math.floor(p/30)===k).length});
+  return {s,n:s.length,med,min,max,tot:s.reduce((a,p)=>a+p,0),unif,abaixo:s.filter(p=>p<med*.9).length,acima:s.filter(p=>p>med*1.1).length,fx}}
 const campoPesoGado=(x,c)=>x.gado&&!x.compra?[{id:'peso',label:'Peso médio no embarque (kg), se pesou',zero:1,val:c&&c.peso||0}]:[];
 const rotQ=x=>x.gado?'Cabeças':x.it.un!=='kg'?`Quantidade (${x.it.un})`:'Peso de descarga (kg)';
 const quebraTxt=(x,c)=>{if(x.gado||!c.qNf||c.st!=='chegou')return '';if(c.qNf===c.q)return ' · mesmo peso da saída';const d=c.q-c.qNf;return ` · saída ${x.f(c.qNf)} · ${d<0?'quebra':'sobra'} de ${x.f(Math.abs(d))} (${n(Math.abs(d)/c.qNf*100,1)}%)`};
@@ -613,6 +634,15 @@ const df=s=>s.slice(8)+'/'+s.slice(5,7)+'/'+s.slice(0,4);
 function tratoDias(l){const m={};S.tratos.forEach(t=>{if(t.lote===l.id)(m[t.data]??=[]).push(t)});
   return Object.keys(m).sort().reverse().map(d=>({d,ts:m[d],kg:m[d].reduce((a,t)=>a+t.kg,0),ms:m[d].reduce((a,t)=>a+t.kg*dieta(t.dieta).ms/100,0),le:S.leituras.find(x=>x.lote===l.id&&x.data===d)}))}
 // linhas [rótulo, valor, é dinheiro] do relatório do lote; serve para a tela e para copiar como texto
+// a lista de pesos mais recente do lote (última pesagem com lista, senão a da entrada)
+function cardPesos(l,s){const pl=s.pes.filter(p=>p.pesos&&p.pesos.length).pop(),v=pl?pl.pesos:l.pesosEnt;if(!v||!v.length)return '';
+  const d=distrib(v),top=Math.max(...d.fx.map(f=>f.q)),q=k=>k+(k===1?' animal':' animais');
+  return `<div class="card"><h3 style="margin:0">Pesos um a um · ${pl?'pesagem de '+dm(pl.data):'entrada em '+dm(l.entrada)}</h3>
+   <div class="sub">${q(d.n)} pesados · total ${n(d.tot)} kg · média ${n(d.med,1)} kg (${n(d.med/30,1)} @)</div>
+   <div class="kv"><div><b>${n(d.min)} kg</b><span>mais leve</span></div><div><b>${n(d.max)} kg</b><span>mais pesado</span></div><div><b>${n(d.unif)}%</b><span>uniformidade (até 10% da média)</span></div></div>
+   <div class="hist">${d.fx.map(f=>`<div><span class="num">${f.de}–${f.ate} kg</span><span class="bar"><i style="width:${f.q/top*100}%"></i></span><span class="num">${f.q||''}</span></div>`).join('')}</div>
+   ${d.abaixo||d.acima?`<div class="sub">${d.abaixo?q(d.abaixo)+' abaixo de '+n(d.med*.9)+' kg':''}${d.abaixo&&d.acima?' · ':''}${d.acima?q(d.acima)+' acima de '+n(d.med*1.1)+' kg':''}.${d.unif<80?' Lote desigual: vale pensar em apartar por tamanho.':''}</div>`:''}
+   <details><summary class="sub">Ver os ${d.n} pesos, do mais leve ao mais pesado</summary><div class="sub num" style="line-height:1.6">${d.s.map(p=>n(p,p%1?1:0)).join(' · ')}</div></details></div>`}
 function relatorio(l){const s=stats(l),ganho=s.pesoAtual-l.pesoEnt,vend=s.cabVp+(l.venda?l.venda.cab:0),inv=s.compra+s.custo;
   return [['Lote',esc(l.nome)+' · '+esc(baia(l.baia).nome)],['Período',`${df(l.entrada)} a ${df(l.status==='ativo'?HOJE:(l.saida||HOJE))} · ${s.dias} dias de cocho`],
    ['Cabeças',`${l.cab} entraram · ${s.mortes} morte${s.mortes===1?'':'s'} · ${vend} vendida${vend===1?'':'s'}${s.vendido?'':' · '+s.cab+' no cocho'}`],
@@ -681,7 +711,7 @@ lotes(){
   ${enc.length?'<h3>Encerrados</h3>'+enc.map(loteCard).join(''):''}`},
 
 lote(l){const s=stats(l),b=baia(l.baia);
-  const pts=[{d:l.entrada,p:l.pesoEnt,in:1},...s.pes.filter(p=>!l.venda||p.data<l.saida).map(p=>({d:p.data,p:p.peso,id:p.id}))];if(s.estimado)pts.push({d:HOJE,p:s.pesoAtual,e:1});if(l.venda)pts.push({d:l.saida,p:l.venda.peso,v:1});
+  const pts=[{d:l.entrada,p:l.pesoEnt,in:1,k:(l.pesosEnt||[]).length},...s.pes.filter(p=>!l.venda||p.data<l.saida).map(p=>({d:p.data,p:p.peso,id:p.id,k:(p.pesos||[]).length}))];if(s.estimado)pts.push({d:HOJE,p:s.pesoAtual,e:1});if(l.venda)pts.push({d:l.saida,p:l.venda.peso,v:1});
   const x0=0,x1=Math.max(1,diff(l.entrada,pts[pts.length-1].d)),y0=Math.min(...pts.map(p=>p.p))-10,y1=Math.max(...pts.map(p=>p.p))+10;
   const X=d=>10+diff(l.entrada,d)/x1*280,Y=p=>80-(p-y0)/(y1-y0)*65;
   const path=pts.map((p,i)=>(i?'L':'M')+X(p.d).toFixed(1)+' '+Y(p.p).toFixed(1)).join(' ');
@@ -693,7 +723,8 @@ lote(l){const s=stats(l),b=baia(l.baia);
    <svg class="spark" viewBox="0 0 300 90" role="img" aria-label="Peso médio do lote ao longo dos dias">
     <path d="${path} L${X(pts[pts.length-1].d)} 85 L10 85 Z" fill="var(--acc)" opacity=".12"/><path d="${path}" fill="none" stroke="var(--acc)" stroke-width="2"/>
     ${pts.map(p=>`<circle cx="${X(p.d)}" cy="${Y(p.p)}" r="3.5" fill="${p.e?'var(--card)':'var(--acc)'}" stroke="var(--acc)" stroke-width="1.5"/><text x="${X(p.d)}" y="${Y(p.p)-7}" font-size="9" text-anchor="${X(p.d)>250?'end':X(p.d)<40?'start':'middle'}" fill="var(--ink)">${n(p.p)}</text>`).join('')}</svg>
-   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.v?'Venda':p.in?'Entrada':'Pesagem'} · ${dm(p.d)}${p.id?por('pesagens',p.id):''}</span><span class="num">${n(p.p)} kg${p.id?` ${ed('pesagens',p.id)}`:''}</span></div>`).join('')}</div></div>
+   <div class="list">${pts.map(p=>`<div><span>${p.e?'Hoje (estimado pelo GMD)':p.v?'Venda':p.in?'Entrada':'Pesagem'} · ${dm(p.d)}${p.k?` · ${p.k} pesados`:''}${p.id?por('pesagens',p.id):''}</span><span class="num">${n(p.p)} kg${p.id?` ${ed('pesagens',p.id)}`:''}</span></div>`).join('')}</div></div>
+  ${cardPesos(l,s)}
   <div class="card cst"><h3 style="margin:0">Custos até agora</h3><div class="list">
    <div><span>Alimentação (trato)</span><span class="num">${rs(s.alim)}</span></div><div><span>Fornecido direto do estoque</span><span class="num">${rs(s.dir)}</span></div><div><span>Sanidade</span><span class="num">${rs(s.san)}</span></div>
    <div><span>Custo fixo (${rs(S.cfg.diaria,2)}/cab/dia)</span><span class="num">${rs(s.oper)}</span></div>
@@ -1012,7 +1043,7 @@ function sheet(t,d,fields,cb,okTxt){
     `<select id="f-${f.id}">${f.opts.map(o=>`<option value="${esc(o[0])}"${f.val!=null&&String(o[0])===String(f.val)?' selected':''}>${esc(o[1])}</option>`).join('')}</select>`:
     f.type==='area'?`<textarea id="f-${f.id}" rows="7">${esc(f.val??'')}</textarea>`:`<input id="f-${f.id}" type="${f.type||'number'}" ${f.type?(f.auto?`autocomplete="${f.auto}" autocapitalize="none" autocorrect="off" spellcheck="false"`:''):'inputmode="decimal" step="any" min="0"'} value="${esc(f.val??'')}">`}</label>`).join('');
   onSave=()=>{const o={};for(const f of fields){const el=document.getElementById('f-'+f.id);let v=f.raw?el.value:el.value.trim();
-      if(!f.type&&!f.opts){v=parseFloat(v.replace(',','.'));if(!isFinite(v)||v<0||(v===0&&!f.zero))return `Preencha "${f.label}" com um número válido.`}
+      if(!f.type&&!f.opts){v=v===''&&f.zero?0:parseFloat(v.replace(',','.'));if(!isFinite(v)||v<0||(v===0&&!f.zero))return `Preencha "${f.label}" com um número válido.`}
       else if(!v&&!f.opt)return `Preencha "${f.label}".`;o[f.id]=v}
     return cb(o)};
   sh.classList.add('on');const first=sh.querySelector('input,select,textarea');if(first)first.focus()}
@@ -1037,8 +1068,9 @@ const ACT={
  tudo(){ui.tudo=!ui.tudo;render()},
  editar(d){const x=(S[d.col]||[]).find(r=>r.id===d.id);if(!x)return;const fut=o=>o.data>HOJE?'A data não pode ser futura.':'',dt={id:'data',label:'Data',type:'date',val:x.data};
   const F={
-   pesagens(){const l=S.lotes.find(q=>q.id===x.lote);sheet('Editar pesagem',l?l.nome:'',[dt,{id:'peso',label:'Peso médio (kg)',val:x.peso}],
-     o=>{if(fut(o))return fut(o);if(l&&o.data<=l.entrada)return 'A data precisa ser depois da entrada do lote.';Object.assign(x,o)})},
+   pesagens(){const l=S.lotes.find(q=>q.id===x.lote);sheet('Editar pesagem',l?l.nome:'',[{...dt,full:1},{id:'peso',label:'Peso médio (kg)',zero:1,val:x.peso,full:1},campoPesos(x.pesos,'Pesos um a um (kg); apague para usar só o peso médio')],
+     o=>{if(fut(o))return fut(o);if(l&&o.data<=l.entrada)return 'A data precisa ser depois da entrada do lote.';const p=pesosDoForm(o,'peso',l?l.cab:0);if(p.erro)return p.erro;
+       Object.assign(x,o);if(p.v)x.pesos=p.v;else delete x.pesos})},
    tratos(){sheet('Editar trato','',[dt,{id:'kg',label:'Quantidade (kg)',val:x.kg},{id:'dieta',label:'Dieta',opts:S.dietas.map(q=>[q.id,q.nome]),val:x.dieta,full:1}],o=>{if(fut(o))return fut(o);Object.assign(x,o)})},
    despesas(){sheet('Editar despesa','',[{id:'desc',label:'Descrição',type:'text',full:1,val:x.desc},{id:'valor',label:'Valor (R$)',val:x.valor},dt],o=>{if(fut(o))return fut(o);Object.assign(x,o)})},
    compras(){const it=insumo(x.i);sheet('Editar entrada',it.nome,[{id:'q',label:`Quantidade (${it.un})`,val:x.q},{id:'valor',label:'Valor total (R$)',val:x.valor},dt,{id:'forn',label:'Fornecedor',type:'text',opt:1,val:x.forn||''}],
@@ -1067,9 +1099,11 @@ const ACT={
       {id:'desc',label:'O que fazer',type:'text',opt:1,full:1,val:x.desc||''},{id:'resp',label:'Responsável',type:'text',opt:1,full:1,val:x.resp||''}],o=>{Object.assign(x,o)})},
    baias(){sheet('Editar baia','',[{id:'nome',label:'Nome',type:'text',full:1,val:x.nome},{id:'cap',label:'Capacidade (cabeças)',full:1,val:x.cap}],o=>{x.nome=o.nome;x.cap=Math.round(o.cap)})},
    lotes(){const s=stats(x);sheet('Editar lote','Para trocar o lote de baia, escolha a baia nova.',[{id:'nome',label:'Nome do lote',type:'text',full:1,val:x.nome},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome]),val:x.baia},
-     {id:'entrada',label:'Data de entrada',type:'date',val:x.entrada},{id:'cab',label:'Cabeças que entraram',val:x.cab},{id:'pesoEnt',label:'Peso médio de entrada (kg)',val:x.pesoEnt},{id:'precoCompra',label:'Compra (R$/@)',val:x.precoCompra,full:1}],
+     {id:'entrada',label:'Data de entrada',type:'date',val:x.entrada},{id:'cab',label:'Cabeças que entraram',val:x.cab},{id:'pesoEnt',label:'Peso médio de entrada (kg)',zero:1,val:x.pesoEnt},{id:'precoCompra',label:'Compra (R$/@)',val:x.precoCompra,full:1},
+     campoPesos(x.pesosEnt,'Pesos de entrada um a um (kg); apague para usar só o peso médio')],
      o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';const fora=s.mortes+s.cabVp;if(Math.round(o.cab)<=fora)return `Já saíram ${fora} cabeças deste lote (mortes e vendas).`;
-       if(s.pes.some(q=>q.data<=o.entrada))return 'Há pesagem antes dessa data de entrada.';Object.assign(x,o,{cab:Math.round(o.cab)});
+       if(s.pes.some(q=>q.data<=o.entrada))return 'Há pesagem antes dessa data de entrada.';const p=pesosDoForm(o,'pesoEnt',Math.round(o.cab));if(p.erro)return p.erro;
+       Object.assign(x,o,{cab:Math.round(o.cab)});if(p.v)x.pesosEnt=p.v;else delete x.pesosEnt;
        const c=S.cargas.find(q=>q.lote===x.id);if(c)Object.assign(c,{q:x.cab,peso:x.pesoEnt,data:x.entrada})})}}; // a carga que trouxe o lote acompanha a correção
   if(F[d.col])F[d.col]()},
  vendaParcial(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda parcial de '+l.nome,'Saída de parte dos animais. O lote continua ativo com os que ficaram.',[
@@ -1117,10 +1151,12 @@ const ACT={
  novoLote(){if(!S.baias.length)return ACT.novaBaia();if(!S.dietas.length)return ACT.novaDieta();
   sheet('Novo lote','Entrada de animais no confinamento.',[
    {id:'nome',label:'Nome do lote',type:'text',full:1},{id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'entrada',label:'Data de entrada',type:'date',val:HOJE},
-   {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)'},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])}],
-   o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab)})})},
- pesar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Nova pesagem',l.nome,[{id:'data',label:'Data',type:'date',val:HOJE},{id:'peso',label:'Peso médio (kg)'}],
-   o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';S.pesagens.push({id:uid(),lote:l.id,...o})})},
+   {id:'cab',label:'Cabeças'},{id:'pesoEnt',label:'Peso médio (kg)',zero:1},{id:'precoCompra',label:'Compra (R$/@)'},{id:'dieta',label:'Dieta inicial',opts:S.dietas.map(d=>[d.id,d.nome])},campoPesos()],
+   o=>{if(o.entrada>HOJE)return 'A data de entrada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';const p=pesosDoForm(o,'pesoEnt',Math.round(o.cab));if(p.erro)return p.erro;
+     S.lotes.push({id:uid(),status:'ativo',...o,cab:Math.round(o.cab),...(p.v?{pesosEnt:p.v}:{})})})},
+ pesar(d){const l=S.lotes.find(x=>x.id===d.id);sheet('Nova pesagem',l.nome,[{id:'data',label:'Data',type:'date',val:HOJE,full:1},{id:'peso',label:'Peso médio (kg)',zero:1,full:1},campoPesos()],
+   o=>{if(o.data<=l.entrada||o.data>HOJE)return 'A data precisa ser depois da entrada e até hoje.';const p=pesosDoForm(o,'peso',stats(l).cab);if(p.erro)return p.erro;
+     S.pesagens.push({id:uid(),lote:l.id,...o,...(p.v?{pesos:p.v}:{})})})},
  encerrar(d){const l=S.lotes.find(x=>x.id===d.id),s=stats(l);sheet('Venda de '+l.nome,'Registra a saída, libera a baia e fecha o resultado do lote com os dados reais.',[
    {id:'data',label:'Data da saída',type:'date',val:HOJE},{id:'cab',label:'Cabeças vendidas',val:s.cab},{id:'peso',label:'Peso médio final (kg)',val:Math.round(s.pesoAtual)},
    {id:'rend',label:'Rendimento de carcaça (%)',val:S.cfg.rend},{id:'preco',label:'Preço de venda (R$/@)',val:S.cfg.precoVenda,full:1}],
@@ -1200,11 +1236,12 @@ const ACT={
  chegou(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;const g=S.negocios.find(x=>x.id===c.neg);if(!g)return;const x=negInfo(g);
   if(x.gado&&x.compra){if(!S.baias.length)return ACT.novaBaia();if(!S.dietas.length)return ACT.novaDieta();
    return sheet('Chegada do gado','A carga vira um lote novo, com o preço do negócio. Confira a contagem e o peso na chegada.',[
-    {id:'data',label:'Data da chegada',type:'date',val:c.data<=HOJE?c.data:HOJE},{id:'cab',label:'Cabeças que chegaram',val:c.q},{id:'pesoEnt',label:'Peso médio na chegada (kg)',val:g.peso},
+    {id:'data',label:'Data da chegada',type:'date',val:c.data<=HOJE?c.data:HOJE},{id:'cab',label:'Cabeças que chegaram',val:c.q},{id:'pesoEnt',label:'Peso médio na chegada (kg)',zero:1,val:g.peso},campoPesos(),
     {id:'baia',label:'Baia',opts:S.baias.map(b=>[b.id,b.nome])},{id:'nome',label:'Nome do lote',type:'text',full:1,val:`${g.desc||'Lote'} ${g.parte}`.slice(0,40)},
     {id:'dieta',label:'Dieta inicial',opts:S.dietas.map(q=>[q.id,q.nome]),full:1},...camposFrete(x,c)],
     o=>{if(o.data>HOJE)return 'A data da chegada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';if(S.lotes.some(q=>q.id===ltId(c)))return 'Esta carga já virou lote. Atualize a tela.';
-      const l={id:ltId(c),status:'ativo',nome:o.nome,baia:o.baia,entrada:o.data,cab:Math.round(o.cab),pesoEnt:o.pesoEnt,precoCompra:g.preco,dieta:o.dieta,carga:c.id};
+      const p=pesosDoForm(o,'pesoEnt',Math.round(o.cab));if(p.erro)return p.erro;
+      const l={id:ltId(c),status:'ativo',nome:o.nome,baia:o.baia,entrada:o.data,cab:Math.round(o.cab),pesoEnt:o.pesoEnt,precoCompra:g.preco,dieta:o.dieta,carga:c.id};if(p.v)l.pesosEnt=p.v;
       S.lotes.push(l);Object.assign(c,{st:'chegou',data:o.data,q:l.cab,peso:o.pesoEnt,lote:l.id,frete:o.frete,descarga:o.descarga});toast('Lote criado: '+l.nome+'.')},'Criar lote')}
   sheet(x.compra?'Confirmar chegada':'Confirmar saída',`${x.nome} · ${g.parte}${c.placa?' · placa '+c.placa:''}`,[
    {id:'data',label:'Data',type:'date',val:HOJE},...campoNota(x,c.qNf?c:{qNf:c.q}),campoQ(x,c.q),...campoPesoGado(x,c),
@@ -1244,9 +1281,10 @@ const ACT={
    o=>{S.manejos.push({id:uid(),...o})})},
  concluirManejo(d){const m=S.manejos.find(x=>x.id===d.id);if(!m)return;const l=m.tipo==='Pesagem'?ativos().find(x=>x.id===m.lote):null;
   sheet('Concluir: '+m.tipo,`${loteNome(m.lote)}${m.desc?' · '+m.desc:''}`,[{id:'data',label:'Feito em',type:'date',val:HOJE,full:1},
-   ...(l?[{id:'peso',label:'Peso médio do lote (kg), se já tiver',zero:1,val:0,full:1}]:[]),{id:'obs',label:'Observação',type:'text',opt:1,full:1,val:m.obs||''}],
+   ...(l?[{id:'peso',label:'Peso médio do lote (kg), se já tiver',zero:1,val:0,full:1},campoPesos()]:[]),{id:'obs',label:'Observação',type:'text',opt:1,full:1,val:m.obs||''}],
    o=>{if(o.data>HOJE)return 'A data não pode ser futura.';
-     if(l&&o.peso>0){if(o.data<=l.entrada)return 'A pesagem precisa ser depois da entrada do lote.';S.pesagens.push({id:uid(),lote:l.id,data:o.data,peso:o.peso})}
+     if(l){const v=lerPesos(o.pesos);if(typeof v==='string')return v;if(v){if(v.length>stats(l).cab)return `A lista tem ${v.length} pesos, mas o lote tem ${stats(l).cab} cabeças.`;o.peso=mediaPesos(v)}
+       if(o.peso>0){if(o.data<=l.entrada)return 'A pesagem precisa ser depois da entrada do lote.';S.pesagens.push({id:uid(),lote:l.id,data:o.data,peso:o.peso,...(v?{pesos:v}:{})})}}
      m.feito=o.data;m.obs=o.obs},'Concluir')},
  reabrirManejo(d){const m=S.manejos.find(x=>x.id===d.id);if(!m)return;delete m.feito;save();render()},
  reset(){if(Y.farm)return;sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
