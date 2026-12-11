@@ -56,5 +56,6 @@ remover o membro pela tela Conta. `python -m server.manage listar-tokens` mostra
 ## Ao mudar o aplicativo
 
 Coleção ou campo novo no `index.html` precisa ser refletido em `gmd_core.py`: `COLECOES`, o texto de `GUIA` e, se a
-regra de carga e estoque mudar (`ligarCarga()` no app), a função `_entrada_da_carga()`. Ferramenta ou parâmetro
-novo também precisa entrar na descrição da ferramenta do WhatsApp (`jarvis-plugin/confinamento.mjs`).
+regra de carga e estoque mudar (`ligarCarga()` no app), a função `_entrada_da_carga()`. O WhatsApp (`jarvis-plugin/`) lê o catálogo
+das ferramentas do próprio código (`gmd_cli.py`, ação `ferramentas`): ferramenta nova não precisa ser cadastrada lá.
+Se ela só consulta, inclua o nome em `LEITURA` no `gmd_cli.py`; senão o Jarvis pede confirmação antes de usá-la.

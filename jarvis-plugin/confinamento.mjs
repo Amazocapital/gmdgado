@@ -8,8 +8,20 @@ export const PASTA = process.env.GMD_IA_DIR || path.join(os.homedir(), '.gmd-ia'
 export const ARQUIVO_USUARIOS = path.join(PASTA, 'whatsapp.json');
 export const ARQUIVO_AUDITORIA = path.join(PASTA, 'auditoria.jsonl');
 
-const LEITURA = ['guia', 'resumo', 'listar'];
-const ESCRITA = ['insumo_criar', 'negocio_insumo', 'negocio_gado', 'carga', 'chegada_gado', 'pesagem', 'manejo', 'editar'];
+// As ações não ficam escritas aqui: vêm do catálogo da linha de comando (action=ferramentas), tirado do próprio
+// código do sistema. Ferramenta nova no sistema aparece no WhatsApp sem mexer neste plugin. O catálogo diz quais
+// gravam; na dúvida (campo ausente), conta como gravação e exige confirmação.
+const CATALOGO_MS = 5 * 60_000;
+const catalogos = new WeakMap();
+async function catalogo(ponte, python) {
+  const guardado = catalogos.get(ponte);
+  if (guardado && Date.now() - guardado.quando < CATALOGO_MS) return guardado.mapa;
+  const resposta = await ponte({ ferramenta: 'ferramentas', args: {} }, python);
+  if (resposta?.ok !== true || !Array.isArray(resposta.resultado)) throw Error('CATALOGO_INDISPONIVEL');
+  const mapa = new Map(resposta.resultado.filter(f => typeof f?.ferramenta === 'string').map(f => [f.ferramenta, f.grava !== false]));
+  catalogos.set(ponte, { quando: Date.now(), mapa });
+  return mapa;
+}
 const texto = value => ({ content: [{ type: 'text', text: JSON.stringify(value) }] });
 
 // Só número de telefone: "+55 33 9...", "5533...@s.whatsapp.net", "whatsapp:+55...". LID e grupo não servem.
@@ -83,26 +95,31 @@ export function criarFerramenta(ctx, { ponte, configuracao = lerConfiguracao, ao
   return {
     name: 'confinamento', label: 'Confinamento de gado (GMD)',
     description: 'Controle do confinamento de gado (sistema GMD), só para as pessoas habilitadas pelo Alexandre; confere o número real do remetente a cada chamada. ' +
-      'Consultas: guia (leia na primeira vez), resumo (lotes, negócios em aberto com saldo, cargas a caminho, manejos pendentes, itens e ids), listar {colecao, busca?, limite?}. ' +
-      'Lançamentos, em `dados`: negocio_insumo {operacao: Compra|Venda, item, parte, quantidade, kg_por_unidade: 1000|60|40|30|25|1, preco_por_unidade, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
-      'negocio_gado {operacao, categoria, parte, cabecas, peso_medio_kg, preco_arroba, data?, entrega?, doc?, tel?, local?, pagamento?, obs?}; ' +
-      'carga {negocio_id, situacao: transito|chegou, data, quantidade, placa?, motorista?, nota_fiscal?, frete?, descarga?, peso_saida?, obs?} (insumo em kg: quantidade = peso de descarga, que é o que vale, ou o de saída se ainda não descarregou; peso_saida = peso na origem; frete e descarga são custos em R$, em qualquer carga); manejo {tipo, data, descricao?, lote_id?, responsavel?, obs?}; ' +
-      'chegada_gado {negocio_id, data, baia_id, dieta_id, pesos? (lista dos pesos um a um em kg, ou o texto copiado do caderno), cabecas?, peso_medio_kg?, nome_lote?, carga_id?, placa?, motorista?, nota_fiscal?, frete?, descarga?, obs?} (gado comprado que chegou: cria o lote; com pesos, o peso médio é a média da lista); ' +
-      'pesagem {lote_id, data, pesos? ou peso_medio_kg?}; ' +
-      'insumo_criar {nome, categoria?, unidade?, materia_seca?}; editar {colecao, registro_id, campos}. Datas AAAA-MM-DD. ' +
-      'Antes de lançar, mostre o resumo do que será gravado e peça a confirmação de quem pediu; só então chame com confirmado=true. ' +
-      'Nunca invente preço, quantidade, peso, data ou nome: pergunte o que faltar; estimativa vai em obs. Consulte resumo antes de criar, para não duplicar. ' +
-      'Pesos lidos de foto ou caderno: repita a lista para quem pediu conferir antes de lançar. Não apaga registros e não faz pagamento.',
+      'Comece com action=ferramentas: devolve todas as ações que o sistema tem hoje, com os campos de cada uma, se grava ou só consulta, e a explicação. ' +
+      'Consulte de novo quando precisar, porque o sistema ganha ações novas. Na primeira vez leia também action=guia; antes de criar, action=resumo para não duplicar. ' +
+      'Os campos da ação vão em `dados`. Datas AAAA-MM-DD. ' +
+      'Ação que grava: mostre o resumo do que será gravado e peça a confirmação de quem pediu; só então chame com confirmado=true. ' +
+      'Nunca invente preço, quantidade, peso, data ou nome: pergunte o que faltar; estimativa vai em obs. ' +
+      'Números lidos de foto ou caderno (pesos, por exemplo): repita a lista para quem pediu conferir antes de lançar. Não apaga registros e não faz pagamento.',
     parameters: { type: 'object', additionalProperties: false, required: ['action'], properties: {
-      action: { type: 'string', enum: [...LEITURA, ...ESCRITA] },
+      action: { type: 'string', description: 'Nome da ação, como aparece em action=ferramentas (ex.: ferramentas, guia, resumo, listar).' },
       dados: { type: 'object', description: 'Campos da ação. Só o que foi informado ou confirmado por quem pediu.' },
       confirmado: { type: 'boolean', description: 'true somente depois de quem pediu confirmar o resumo do lançamento.' },
     } },
     async execute(_id, args) {
       const acesso = autorizar(ctx, configuracao());
       if (!acesso.ok) return texto(acesso);
-      const acao = args?.action, escrita = ESCRITA.includes(acao);
-      if (!escrita && !LEITURA.includes(acao)) return texto({ ok: false, code: 'ACAO_INVALIDA' });
+      const acao = args?.action;
+      if (typeof acao !== 'string' || !/^[a-z_]{1,40}$/.test(acao)) return texto({ ok: false, code: 'ACAO_INVALIDA' });
+      let escrita = false;
+      if (acao !== 'ferramentas') {
+        let mapa;
+        try { mapa = await catalogo(ponte, configuracao().python); } catch {
+          return texto({ ok: false, code: 'SISTEMA_INDISPONIVEL', message: 'O sistema do confinamento não respondeu agora. Tente de novo em instantes.' });
+        }
+        if (!mapa.has(acao)) return texto({ ok: false, code: 'ACAO_INVALIDA', message: 'Ação desconhecida. Veja as ações em action=ferramentas.' });
+        escrita = mapa.get(acao);
+      }
       if (args.dados !== undefined && (typeof args.dados !== 'object' || args.dados === null || Array.isArray(args.dados)))
         return texto({ ok: false, code: 'DADOS_INVALIDOS', message: 'dados precisa ser um objeto com os campos da ação.' });
       if (escrita && args.confirmado !== true)

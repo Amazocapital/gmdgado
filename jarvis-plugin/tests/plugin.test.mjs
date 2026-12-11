@@ -7,6 +7,7 @@ import { autorizar, contextoConfiavel, criarFerramenta, digitos, lerConfiguracao
 import { isConfinamentoReply, registrarRespostaConfinamento } from '../resposta.mjs';
 import { aplicar, patchConfig, patchInstructions, patchSend } from '../install.mjs';
 import { chamarConfinamento } from '../ponte.mjs';
+import { mexeNoPlugin } from '../atualizar.mjs';
 import plugin from '../index.js';
 
 const NUMERO = '+5533999900001';
@@ -58,12 +59,16 @@ test('quem não está na lista não chega ao sistema, mesmo dizendo que é da eq
 
 test('consulta passa o nome real de quem pediu; lançamento exige confirmação', async () => {
   const pedidos = [], avisos = [], registros = [];
-  const ferramenta = criarFerramenta(ctx, { ponte: async (pedido, python) => { pedidos.push([pedido, python]); return { ok: true, resultado: {} }; }, configuracao, aoResponder: n => avisos.push(n), auditoria: r => registros.push(r) });
+  // o catálogo vem da linha de comando: ação nova no sistema aparece sem mudar o plugin; sem "grava", conta como gravação
+  const CATALOGO = [{ ferramenta: 'resumo', grava: false }, { ferramenta: 'listar', grava: false }, { ferramenta: 'manejo', grava: true },
+    { ferramenta: 'editar', grava: true }, { ferramenta: 'acao_nova' }];
+  const ponte = async (pedido, python) => { if (pedido.ferramenta === 'ferramentas') return { ok: true, resultado: CATALOGO }; pedidos.push([pedido, python]); return { ok: true, resultado: {} }; };
+  const ferramenta = criarFerramenta(ctx, { ponte, configuracao, aoResponder: n => avisos.push(n), auditoria: r => registros.push(r) });
   assert.equal(lido(await ferramenta.execute('1', { action: 'resumo', autor: 'forjado' })).ok, true);
   assert.deepEqual(pedidos[0], [{ ferramenta: 'resumo', args: {}, autor: 'Mateus' }, 'python']);
-  for (const args of [{ action: 'manejo', dados: { tipo: 'Pesagem', data: '2026-12-20' } }, { action: 'editar', dados: {}, confirmado: 'sim' }])
+  for (const args of [{ action: 'manejo', dados: { tipo: 'Pesagem', data: '2026-12-20' } }, { action: 'editar', dados: {}, confirmado: 'sim' }, { action: 'acao_nova' }])
     assert.equal(lido(await ferramenta.execute('2', args)).code, 'CONFIRMACAO_NECESSARIA');
-  for (const args of [{ action: 'apagar' }, { action: 'sync' }, {}, undefined]) assert.equal(lido(await ferramenta.execute('3', args)).code, 'ACAO_INVALIDA');
+  for (const args of [{ action: 'apagar' }, { action: 'sync' }, { action: '../x' }, { action: 5 }, {}, undefined]) assert.equal(lido(await ferramenta.execute('3', args)).code, 'ACAO_INVALIDA');
   assert.equal(lido(await ferramenta.execute('4', { action: 'listar', dados: 'negocios' })).code, 'DADOS_INVALIDOS');
   assert.equal(pedidos.length, 1);
   assert.equal(lido(await ferramenta.execute('5', { action: 'manejo', dados: { tipo: 'Pesagem', data: '2026-12-20' }, confirmado: true })).ok, true);
@@ -169,4 +174,9 @@ test('instruções: entram depois da seção de contratos (que fica no topo) e s
   assert.ok(patchInstructions('# Só resto\n').startsWith('<!-- BEGIN RURAL-CONFINAMENTO -->'));
   assert.equal(novo.split('BEGIN RURAL-CONFINAMENTO').length, 2);
   assert.throws(() => patchInstructions('<!-- END RURAL-CONFINAMENTO -->\n<!-- BEGIN RURAL-CONFINAMENTO -->'));
+});
+
+test('atualização automática: só mudança no próprio plugin reinicia o gateway', () => {
+  assert.equal(mexeNoPlugin(['mcp-server/gmd_core.py', 'index.html', 'jarvis-plugin/README.md', 'jarvis-plugin/tests/plugin.test.mjs']), false);
+  assert.equal(mexeNoPlugin(['mcp-server/gmd_core.py', 'jarvis-plugin/confinamento.mjs']), true);
 });

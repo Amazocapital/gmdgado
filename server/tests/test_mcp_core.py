@@ -177,3 +177,12 @@ def test_chegada_de_gado_com_pesos_um_a_um_cria_lote_e_pesagem(cli, client, head
     assert cli.executar({"ferramenta": "pesagem", "args": {"lote_id": lotes[0]["id"], "data": "2026-12-10", "peso_medio_kg": 400}})["ok"] is False
     gravada = cli.executar({"ferramenta": "listar", "args": {"colecao": "pesagens"}})["resultado"]["registros"][0]
     assert gravada["pesos"] == [350, 340.5, 410]
+
+
+def test_catalogo_de_ferramentas_sai_do_codigo(cli):
+    catalogo = {f["ferramenta"]: f for f in cli.executar({"ferramenta": "ferramentas"})["resultado"]}
+    assert set(catalogo) == {f.__name__[4:] for f in cli.gmd_core.FERRAMENTAS}
+    assert catalogo["resumo"]["grava"] is False and catalogo["chegada_gado"]["grava"] is True
+    pesos = next(c for c in catalogo["pesagem"]["campos"] if c["nome"] == "pesos")
+    assert pesos == {"nome": "pesos", "tipo": "lista ou texto", "obrigatorio": False}
+    assert catalogo["chegada_gado"]["descricao"].startswith("Chegada de gado comprado")

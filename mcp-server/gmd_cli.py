@@ -18,16 +18,38 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import gmd_core  # noqa: E402
 
 FERRAMENTAS = {funcao.__name__[len("gmd_"):]: funcao for funcao in gmd_core.FERRAMENTAS}
-LEITURA = ("guia", "resumo", "listar")
+LEITURA = ("guia", "resumo", "listar")  # todo o resto grava, e quem chama deve pedir confirmação antes
+
+
+def _tipo(anotacao):
+    if anotacao is inspect.Parameter.empty:
+        return "texto"
+    nomes = {"str": "texto", "int": "inteiro", "float": "número", "dict": "objeto", "list": "lista", "bool": "sim/não"}
+    partes = [p.strip() for p in (getattr(anotacao, "__name__", None) or str(anotacao)).replace("typing.", "").split("|")]
+    return " ou ".join(nomes.get(p, p) for p in partes if p != "None")
+
+
+def catalogo():
+    """As ferramentas, tiradas do próprio código: quem usa a linha de comando descobre o que há de novo sem ser atualizado."""
+    lista = []
+    for nome, funcao in FERRAMENTAS.items():
+        campos = [{"nome": p.name, "tipo": _tipo(p.annotation), "obrigatorio": p.default is p.empty,
+                   **({} if p.default is p.empty or p.default in ("", None) else {"padrao": p.default})}
+                  for p in inspect.signature(funcao).parameters.values()]
+        lista.append({"ferramenta": nome, "grava": nome not in LEITURA, "campos": campos,
+                      "descricao": " ".join(inspect.getdoc(funcao).split()) if inspect.getdoc(funcao) else ""})
+    return lista
 
 
 def executar(pedido):
     if not isinstance(pedido, dict):
         return {"ok": False, "mensagem": "Pedido inválido."}
     nome, args, autor = pedido.get("ferramenta"), pedido.get("args") or {}, pedido.get("autor")
+    if nome == "ferramentas":
+        return {"ok": True, "resultado": catalogo()}
     funcao = FERRAMENTAS.get(nome) if isinstance(nome, str) else None
     if not funcao:
-        return {"ok": False, "mensagem": "Ferramenta desconhecida. Use uma de: %s." % ", ".join(FERRAMENTAS)}
+        return {"ok": False, "mensagem": "Ferramenta desconhecida. Use uma de: ferramentas, %s." % ", ".join(FERRAMENTAS)}
     if not isinstance(args, dict):
         return {"ok": False, "mensagem": "args precisa ser um objeto."}
     parametros = inspect.signature(funcao).parameters

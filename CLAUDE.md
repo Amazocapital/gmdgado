@@ -11,5 +11,5 @@
 - Os valores de exemplo são fictícios e a interface diz isso. Não os apresente como preços reais.
 - Servidor em `server/` (FastAPI + SQLite, Python 3.10 na VM). Testes: `python -m pytest server/tests -q`.
 - MCP para IAs em `mcp-server/` (ferramentas `gmd_*`, veja o README de lá). Coleção, campo ou regra de carga e estoque que mudar no app precisa ser refletida nele. Para lançar dados em produção, use o MCP, não o banco direto.
-- Jarvis Comercial (WhatsApp) em `jarvis-plugin/`: usa `mcp-server/gmd_cli.py` e só atende os números da lista que fica no servidor do Jarvis. Incluir ou tirar alguém dessa lista só com pedido expresso do dono. Testes: `node --test jarvis-plugin/tests/plugin.test.mjs`.
+- Jarvis Comercial (WhatsApp) em `jarvis-plugin/`: usa `mcp-server/gmd_cli.py` e só atende os números da lista que fica no servidor do Jarvis. Incluir ou tirar alguém dessa lista só com pedido expresso do dono. Testes: `node --test jarvis-plugin/tests/plugin.test.mjs`. O servidor do Jarvis se atualiza sozinho a cada 30 minutos pelo ramo `sistema-offline-sync` do GitHub (`jarvis-plugin/atualizar.mjs`): `git push` nesse ramo já publica no WhatsApp, então só envie o que passou nos testes. Ferramenta nova do MCP aparece lá sem mexer no plugin (catálogo `ferramentas` do `gmd_cli.py`).
 - Publicar na VM, criar domínio ou mexer no nginx só com pedido expresso do dono.
