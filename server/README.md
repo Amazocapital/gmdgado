@@ -91,6 +91,8 @@ O `proxy_pass` sem barra final mantém `/api/`. O nginx sobrescreve `X-Forwarded
 
 O sync valida toda a requisição antes de gravar, usa JSON canônico (UTF-8, chaves ordenadas), conserva tombstones e serializa escritores com `BEGIN IMMEDIATE`. A página normal tem até 3000 registros; vencedores de conflitos rejeitados podem acrescentar até 2000 registros, sem repetir um registro já presente. Em `more: true`, use o `rev` da resposta e `changes: []` para continuar. `cfg` usa obrigatoriamente o id `cfg`. O export inclui todas as coleções, inclusive vazias, para qualquer usuário autenticado da fazenda conforme o contrato.
 
+Pré-contrato por link (`server/assinaturas.py`, tabela `assinaturas`, fora do sync): `POST /api/assinaturas` (dono ou membro) congela o documento montado pelo app (`contratoDoc`) com hash SHA-256 e devolve um token; um link pendente por negócio, o anterior é cancelado. `GET /api/assinaturas?neg=` lista os da fazenda; `POST /api/assinaturas/{token}/cancelar` cancela. A página pública `GET /assinar/{token}` (`assinar.html`, sem conta) lê `GET /api/publico/assinatura/{token}` e assina em `POST` com nome completo, CPF/CNPJ válido, aceite e o desenho em PNG (até 300 KB); ficam a hora, o IP e o aparelho. Assinatura eletrônica simples (MP 2.200-2/2001, art. 10, § 2º).
+
 Limites adicionais de texto: nome da fazenda 120 caracteres e rótulo do aparelho 120; senhas têm mínimo 6 e respeitam o limite geral do corpo. O parser recusa inteiros com mais de 4300 dígitos, inclusive nas versões antigas do Python 3.10. Arquivos públicos não seguem symlinks. Use nomes versionados para atualizar ícones/fontes com cache longo. Testes usam bancos e arquivos estáticos temporários, sem depender dos dados de produção.
 
 ## Níveis de acesso

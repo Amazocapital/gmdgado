@@ -159,6 +159,7 @@ def test_chegada_de_gado_com_pesos_um_a_um_cria_lote_e_pesagem(cli, client, head
         "negocio_id": nid, "data": "2026-12-10", "baia_id": "b1", "dieta_id": "ad", **a}})
     primeira = chegada(pesos="01-346\n01-332 01- 404")  # texto do caderno: o "01-" fica de fora
     assert primeira["ok"], primeira
+    assert primeira["resultado"]["negocio_encerrado"] is False  # 3 de 4 cabeças: no gado não há folga
     lotes = cli.executar({"ferramenta": "listar", "args": {"colecao": "lotes"}})["resultado"]["registros"]
     assert lotes[0]["pesosEnt"] == [346, 332, 404] and lotes[0]["cab"] == 3 and lotes[0]["pesoEnt"] == 360.7
     assert lotes[0]["precoCompra"] == 390 and lotes[0]["id"] == "lt_" + lotes[0]["carga"]
@@ -170,6 +171,7 @@ def test_chegada_de_gado_com_pesos_um_a_um_cria_lote_e_pesagem(cli, client, head
         assert chegada(**errado)["ok"] is False, errado
     certo = chegada(cabecas=1, peso_medio_kg=410.5, frete=300)
     assert certo["ok"], certo
+    assert certo["resultado"]["negocio_encerrado"] is True and certo["resultado"]["negocio"]["status"] == "encerrado"
     assert certo["resultado"]["valor_da_compra"] == round(410.5 / 30 * 390, 2) and certo["resultado"]["frete_e_descarga"] == 300
     pesagem = cli.executar({"ferramenta": "pesagem", "args": {"lote_id": lotes[0]["id"], "data": "2026-12-11", "pesos": [350, 340.5, 410]}})
     assert pesagem["ok"], pesagem
@@ -186,3 +188,39 @@ def test_catalogo_de_ferramentas_sai_do_codigo(cli):
     pesos = next(c for c in catalogo["pesagem"]["campos"] if c["nome"] == "pesos")
     assert pesos == {"nome": "pesos", "tipo": "lista ou texto", "obrigatorio": False}
     assert catalogo["chegada_gado"]["descricao"].startswith("Chegada de gado comprado")
+
+
+def test_negocio_se_encerra_sozinho_quando_tudo_chega(cli):
+    cli.executar({"ferramenta": "insumo_criar", "args": {"nome": "Milho grão", "materia_seca": 88}})
+    negocio = cli.executar({"ferramenta": "negocio_insumo", "args": {
+        "operacao": "Compra", "item": "milho", "parte": "Grão Futura", "quantidade": 583.3333333333334, "kg_por_unidade": 60,
+        "preco_por_unidade": 66, "entrega": "2026-01-10", "data": "2026-01-09"}})
+    nid = negocio["resultado"]["negocio"]["id"]
+    carga = lambda **a: cli.executar({"ferramenta": "carga", "args": {"negocio_id": nid, "data": "2026-01-10", **a}})
+    # 20 t chegaram e 14,76 t ainda vêm: continua aberto, mesmo com o caminhão a caminho cobrindo o resto
+    primeira = carga(situacao="chegou", quantidade=20000)
+    assert primeira["ok"] and primeira["resultado"]["negocio_encerrado"] is False
+    a_caminho = carga(situacao="transito", quantidade=14760)
+    assert a_caminho["ok"] and a_caminho["resultado"]["negocio_encerrado"] is False
+    assert a_caminho["resultado"]["negocio"]["status"] == "aberto"
+    # chegou com 240 kg a menos que as 35 t estimadas (0,7%): entregue, encerra sozinho
+    chegou = cli.executar({"ferramenta": "editar", "args": {"colecao": "cargas", "registro_id": a_caminho["resultado"]["carga"]["id"],
+                                                             "campos": {"st": "chegou"}}})
+    assert chegou["ok"] and chegou["resultado"]["negocio_encerrado"] is True, chegou
+    final = cli.executar({"ferramenta": "listar", "args": {"colecao": "negocios"}})["resultado"]["registros"][0]
+    assert final["status"] == "encerrado"
+    # reaberto à mão, editar a carga de novo não fecha por conta própria
+    reaberto = cli.executar({"ferramenta": "editar", "args": {"colecao": "negocios", "registro_id": nid, "campos": {"status": "aberto"}}})
+    assert reaberto["ok"] and reaberto["resultado"]["registro"]["reaberto"] == 1  # o app não o fecha de novo ao sincronizar
+    assert cli.executar({"ferramenta": "editar", "args": {"colecao": "cargas", "registro_id": a_caminho["resultado"]["carga"]["id"],
+                                                          "campos": {"obs": "conferido"}}})["resultado"]["negocio_encerrado"] is False
+    resumo = cli.executar({"ferramenta": "resumo"})["resultado"]
+    assert [g["saldo"] for g in resumo["negocios_em_aberto"] if g["id"] == nid] == [0]
+
+
+def test_falta_maior_que_a_folga_deixa_o_negocio_aberto(cli):
+    nid, cid = _negocio_com_carga(cli)  # 100 sacas = 6000 kg, chegaram 3000
+    falta = cli.executar({"ferramenta": "carga", "args": {"negocio_id": nid, "situacao": "chegou", "data": "2026-01-11", "quantidade": 2700}})
+    assert falta["ok"] and falta["resultado"]["negocio_encerrado"] is False and falta["resultado"]["negocio"]["saldo"] == 300
+    resto = cli.executar({"ferramenta": "carga", "args": {"negocio_id": nid, "situacao": "chegou", "data": "2026-01-12", "quantidade": 300}})
+    assert resto["resultado"]["negocio_encerrado"] is True and resto["resultado"]["negocio"]["status"] == "encerrado"

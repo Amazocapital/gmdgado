@@ -18,6 +18,7 @@ from starlette.exceptions import HTTPException as StarletteHTTPException
 from .auth import (DUMMY_HASH, auth_response, authenticate, create_farm, create_user,
                    device_field, error, hash_password, normalize_login, password_field,
                    public_user, text_field, unique_invite, verify_password)
+from .assinaturas import registrar as registrar_assinaturas
 from .db import connect, db_path, init_db, now_ms, transaction
 from .sync import ASSIGNABLE_ROLES, COLLECTIONS, check_role, synchronize, validate_sync
 
@@ -348,6 +349,8 @@ def create_app(database_path=None, static_dir=None):
                 cols[row["col"]].append(json.loads(row["data"]))
         return JSONResponse({"rev": revision, "cols": cols})
 
+    registrar_assinaturas(application, database_path)
+
     def static_file(name, folder=None):
         if not re.fullmatch(r"[A-Za-z0-9_.-]{1,255}", name) or ".." in name or name == ".":
             error(404, "Arquivo não encontrado.")
@@ -368,6 +371,14 @@ def create_app(database_path=None, static_dir=None):
     @application.api_route("/index.html", methods=["GET", "HEAD"])
     def index():
         return static_file("index.html")
+
+    @application.api_route("/assinar/{token}", methods=["GET", "HEAD"])
+    def signing_page(token: str):
+        # página pública da assinatura; o token é conferido pela API que ela chama
+        response = static_file("assinar.html")
+        response.headers["X-Robots-Tag"] = "noindex"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        return response
 
     @application.api_route("/sw.js", methods=["GET", "HEAD"])
     def service_worker():

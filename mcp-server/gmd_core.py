@@ -47,6 +47,9 @@ Fluxo: NEGÓCIO (o que foi combinado) -> CARGA (cada caminhão) -> estoque ou lo
 - Compra de gado: vira lote na chegada (gmd_chegada_gado, ou no aplicativo), com baia e dieta. Frete e descarga
   da carga entram no custo de compra do lote. Se pesaram cada animal, mande a lista: o peso médio sai dela.
 - Venda: fica registrada, não mexe no estoque. Frete e carregamento ficam anotados no embarque.
+- O negócio se encerra sozinho quando a carga que chega (ou sai, na venda) completa o combinado e não há outra
+  a caminho. No insumo em kg, faltar até 3% conta como entregue, porque o combinado é estimativa. Para lançar
+  mais uma carga num negócio encerrado, reabra-o antes (gmd_editar com status "aberto").
 
 Coleções e campos principais (datas AAAA-MM-DD, valores em reais, pesos em kg):
 - negocios: tipo (Compra|Venda), obj (insumo|gado), status (aberto|encerrado|cancelado), data, parte, doc, tel,
@@ -304,6 +307,28 @@ def _achar_insumo(estado, item):
     raise Falha("Item de estoque '%s' não encontrado ou ambíguo. Itens: %s. Crie com gmd_insumo_criar se faltar." % (item, nomes))
 
 
+FOLGA_KG = 0.03  # insumo em kg: faltando até 3% do combinado depois de tudo chegar, o negócio conta como entregue (igual ao app)
+
+
+def _saldo(estado, g, total, recebido):
+    falta = max(0, total - recebido)
+    em_kg = g.get("obj") != "gado" and estado["insumos"].get(g.get("i"), {}).get("un") == "kg"
+    return 0 if recebido > 0 and em_kg and falta <= total * FOLGA_KG else falta
+
+
+def _fechar_se_entregue(estado, negocio_id, registros):
+    """Carga que chegou e completou o negócio: ele se encerra sozinho, se nada mais estiver a caminho (igual ao app).
+    Acrescenta o negócio encerrado em registros e devolve True quando encerrou."""
+    negocio = estado["negocios"].get(negocio_id)
+    if not negocio or negocio.get("status") != "aberto":
+        return False
+    resumo = _negocio_resumo(estado, negocio)
+    if resumo["saldo"] > 0 or resumo["a_caminho"] or not resumo["recebido"]:
+        return False
+    registros.append(("negocios", negocio_id, {**{k: v for k, v in negocio.items() if k != "reaberto"}, "status": "encerrado"}))
+    return True
+
+
 def _negocio_resumo(estado, g):
     cargas = [c for c in estado["cargas"].values() if c.get("neg") == g["id"]]
     gado = g.get("obj") == "gado"
@@ -318,7 +343,7 @@ def _negocio_resumo(estado, g):
         item = estado["insumos"].get(g.get("i"), {}).get("nome", g.get("i"))
     return {"id": g["id"], "operacao": g.get("tipo"), "item": item, "parte": g.get("parte"), "status": g.get("status"),
             "unidade": "cabeças" if gado else estado["insumos"].get(g.get("i"), {}).get("un", "kg"),
-            "combinado": total, "recebido": recebido, "a_caminho": a_caminho, "saldo": max(0, total - recebido),
+            "combinado": total, "recebido": recebido, "a_caminho": a_caminho, "saldo": _saldo(estado, g, total, recebido),
             "preco": "R$ %.2f/@" % g.get("preco", 0) if gado else "R$ %.2f por %s" % (g.get("pu", 0), EMBALAGENS.get(g.get("emb"), "unidade")),
             "valor_estimado": None if valor is None else round(valor, 2), "fechado_em": g.get("data"),
             "entrega_ate": g.get("entrega") or None, "obs": g.get("obs") or None, "cargas": len(cargas)}
@@ -503,8 +528,11 @@ def gmd_carga(negocio_id: str, situacao: str, data: str, quantidade: float, plac
     if entrada:
         carga["compra"] = "cg_" + rid
         registros.append(("compras", "cg_" + rid, entrada))
+    estado["cargas"][rid] = carga
+    encerrou = situacao == "chegou" and _fechar_se_entregue(estado, negocio_id, registros)
     estado = _gravar(registros)
-    return {"status": "ok", "carga": carga, "entrada_de_estoque": entrada, "negocio": _negocio_resumo(estado, negocio)}
+    return {"status": "ok", "carga": carga, "entrada_de_estoque": entrada, "negocio_encerrado": encerrou,
+            "negocio": _negocio_resumo(estado, estado["negocios"].get(negocio_id, negocio))}
 
 
 @_seguro
@@ -567,11 +595,15 @@ def gmd_chegada_gado(negocio_id: str, data: str, baia_id: str, dieta_id: str, ca
             "precoCompra": negocio.get("preco"), "dieta": dieta_id, "carga": carga["id"]}
     if lista:
         lote["pesosEnt"] = lista
-    estado = _gravar([("cargas", carga["id"], carga), ("lotes", lote_id, lote)])
+    registros = [("cargas", carga["id"], carga), ("lotes", lote_id, lote)]
+    estado["cargas"][carga["id"]] = carga
+    encerrou = _fechar_se_entregue(estado, negocio_id, registros)
+    estado = _gravar(registros)
     valor = cab * peso / 30 * (negocio.get("preco") or 0)
     return {"status": "ok", "lote": {k: v for k, v in lote.items() if k != "pesosEnt"}, "carga": carga,
             "pesos": _resumo_pesos(lista) if lista else None, "valor_da_compra": round(valor, 2),
-            "frete_e_descarga": carga["frete"] + carga["descarga"], "negocio": _negocio_resumo(estado, negocio)}
+            "frete_e_descarga": carga["frete"] + carga["descarga"], "negocio_encerrado": encerrou,
+            "negocio": _negocio_resumo(estado, estado["negocios"].get(negocio_id, negocio))}
 
 
 @_seguro
@@ -644,6 +676,8 @@ def gmd_editar(colecao: str, registro_id: str, campos: dict) -> dict:
         raise Falha("Neste registro só dá para alterar: %s. Não vale: %s." % (", ".join(regras), ", ".join(sorted(set(campos) - set(regras)))))
     novo = {**atual, **{campo: _campo(regras[campo], valor, campo, estado) for campo, valor in campos.items()}}
     if colecao == "negocios":
+        if novo.get("status") == "aberto" and atual.get("status") != "aberto":
+            novo["reaberto"] = 1  # reaberto à mão: o app não o fecha de novo ao sincronizar, só quando outra carga chegar
         if novo.get("entrega") and novo["entrega"] < novo["data"]:
             raise Falha("A entrega não pode ser antes do fechamento.")
         if not gado and novo.get("emb") != 1 and estado["insumos"].get(novo.get("i"), {}).get("un") != "kg":
@@ -668,8 +702,11 @@ def gmd_editar(colecao: str, registro_id: str, campos: dict) -> dict:
                 registros.append(("compras", cid, {**estado["compras"].get(cid, {}), **entrada}))
             elif cid in estado["compras"]:
                 raise Falha("Esta mudança desfaz uma entrada de estoque já lançada. Faça pelo aplicativo.")
+    recalculadas = len(registros) - 1
+    encerrou = colecao == "cargas" and atual.get("st") != "chegou" and novo.get("st") == "chegou" \
+        and _fechar_se_entregue(estado, novo.get("neg"), registros)
     _gravar(registros)
-    return {"status": "ok", "registro": novo, "entradas_de_estoque_recalculadas": len(registros) - 1}
+    return {"status": "ok", "registro": novo, "entradas_de_estoque_recalculadas": recalculadas, "negocio_encerrado": encerrou}
 
 
 FERRAMENTAS = (gmd_guia, gmd_resumo, gmd_listar, gmd_insumo_criar, gmd_negocio_insumo, gmd_negocio_gado, gmd_carga,

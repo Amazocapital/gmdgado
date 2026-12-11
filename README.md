@@ -32,7 +32,7 @@ A instalação e o uso offline exigem HTTPS (ou `localhost`).
 | Trato | Previsto x fornecido, lançamento em kg, leitura de cocho (0 a 4), dieta em uso |
 | Sanidade | Vacina, vermífugo, tratamento, morte, com custo |
 | Estoque | Estoque geral de alimentos, medicamentos e outros itens; entradas, saídas diretas, custo médio, valor parado; compra de gado e outras despesas |
-| Negócios e cargas | Compra ou venda combinada (insumo ou gado), cargas com placa, motorista, nota e peso, situação "a caminho" ou "chegou", saldo a receber, pré-contrato para copiar ou imprimir |
+| Negócios e cargas | Compra ou venda combinada (insumo ou gado), cargas com placa, motorista, nota e peso, situação "a caminho" ou "chegou", saldo a receber; o negócio se encerra sozinho quando a última carga completa o combinado (insumo em kg com folga de 3%); pré-contrato para copiar, imprimir/salvar em PDF ou enviar por link para a outra parte assinar pelo celular (`assinar.html`) |
 | Silagem | Silos, ensilagens (área, toneladas, custo), abertura e saldo por silo |
 | Manejo | Agenda de tarefas (pesagem, vacinação, apartação, embarque), pendências no Resumo |
 | Simular | Simulador de compra: preços de boi magro, milho, proteinado, sal e remédio, GMD e venda; mostra a sobra por cabeça e no lote |

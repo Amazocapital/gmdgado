@@ -144,9 +144,48 @@ body.gate nav,body.gate header{display:none}
 .doc{white-space:pre-wrap;overflow-wrap:anywhere;font:14px/1.5 var(--body);background:var(--soft);border-radius:10px;padding:12px;margin:0;-webkit-user-select:text;user-select:text}
 .item{flex-direction:column;gap:6px}
 .item .row{justify-content:flex-start;gap:12px}
+/* ---------- pré-contrato (igual ao assinar.html) ---------- */
+.pc{background:#fff;color:#1b2620;border-radius:4px;box-shadow:0 1px 3px rgba(0,0,0,.08),0 8px 30px rgba(23,62,50,.08);padding:34px 30px;font:400 14.5px/1.6 "Barlow",system-ui,sans-serif}
+.pc-topo{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;border-bottom:3px solid #173e32;padding-bottom:14px}
+.pc-marca{font:700 12px/1 "Barlow",sans-serif;letter-spacing:.16em;text-transform:uppercase;color:#21694c}
+.pc-topo h1{margin:6px 0 0;font:700 30px/1.02 "Barlow Condensed",sans-serif;letter-spacing:.01em;color:#173e32}
+.pc-ref{text-align:right;font-size:12.5px;color:#52665a;line-height:1.45;white-space:nowrap}
+.pc-ref b{display:block;font:700 18px/1.2 "Barlow Condensed",sans-serif;color:#173e32;letter-spacing:.04em}
+.pc-partes{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin:18px 0}
+.pc-parte{border:1px solid #d6dfd4;border-radius:8px;padding:10px 12px}
+.pc-parte small,.pc h2{display:block;font:600 11px/1.2 "Barlow",sans-serif;letter-spacing:.14em;text-transform:uppercase;color:#21694c}
+.pc-parte strong{display:block;font-size:16.5px;font-weight:600;margin-top:3px;line-height:1.25}
+.pc-parte span{font-size:13px;color:#52665a}
+.pc h2{margin:20px 0 8px}
+.pc-resumo{width:100%;border-collapse:collapse;font-size:14px}
+.pc-resumo th,.pc-resumo td{text-align:left;padding:7px 10px;border-bottom:1px solid #e3e9e1;vertical-align:top}
+.pc-resumo th{width:34%;font-weight:500;color:#52665a;background:#f5f7f1}
+.pc-resumo td{font-weight:600}
+.pc-cl{margin:0;padding:0;list-style:none;counter-reset:cl}
+.pc-cl li{counter-increment:cl;position:relative;padding-left:30px;margin:0 0 9px;text-align:justify;hyphens:auto}
+.pc-cl li::before{content:counter(cl);position:absolute;left:0;top:1px;width:21px;height:21px;border-radius:50%;background:#e1efe3;color:#173e32;font:700 12px/21px "Barlow",sans-serif;text-align:center}
+.pc-cl b{font-weight:600}
+.pc-local{margin:18px 0 4px;text-align:right}
+.pc-ass{display:grid;grid-template-columns:1fr 1fr;gap:26px;margin-top:22px}
+.pc-ass>div{display:flex;flex-direction:column;justify-content:flex-end;min-height:120px}
+.pc-ass img{max-width:100%;height:78px;object-fit:contain;object-position:left bottom}
+.pc-ass .pc-linha{border-top:1px solid #1b2620;padding-top:6px;font-size:13px;line-height:1.4}
+.pc-ass .pc-linha b{display:block;font-size:14px}
+.pc-ass .pc-ok{font-size:12px;color:#216642;font-weight:600}
+.pc-ass .pc-falta{font-size:12px;color:#835516;font-weight:600}
+.pc-prova{margin-top:22px;border-top:1px solid #d6dfd4;padding-top:10px;font-size:11.5px;line-height:1.5;color:#52665a}
+.pc-hash{word-break:break-all}
+.pc-prova b{color:#1b2620}
+@media (max-width:560px){.pc{padding:22px 16px;font-size:14px}.pc-topo{flex-direction:column}.pc-ref{text-align:left}
+  .pc-partes,.pc-ass{grid-template-columns:1fr}.pc-topo h1{font-size:26px}.pc-resumo th{width:40%}}
+.pcbox{border-radius:10px;background:var(--soft);padding:10px;max-height:520px;overflow:auto;-webkit-user-select:text;user-select:text}
+.pcbox .pc{padding:20px 16px;font-size:13px}.pcbox .pc-topo{flex-direction:column}.pcbox .pc-ref{text-align:left}.pcbox .pc-partes,.pcbox .pc-ass{grid-template-columns:1fr}.pcbox .pc-topo h1{font-size:24px}
+.assin{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;border:1px solid var(--line);border-radius:10px;padding:10px 12px}
 #print{display:none}
-@media print{html,body{height:auto}body{display:block;background:#fff}body>*{display:none!important}
- body>#print{display:block!important;white-space:pre-wrap;font:12pt/1.55 Georgia,"Times New Roman",serif;color:#000;margin:0}}
+@media print{@page{size:A4;margin:14mm 14mm 16mm}html,body{height:auto}body{display:block;background:#fff}body>*{display:none!important}
+ body>#print{display:block!important;margin:0;color:#000}
+ #print .pc{box-shadow:none;padding:0;font-size:11pt}#print .pc-ass,#print .pc-prova,#print .pc-parte,#print .pc-resumo tr,#print .pc-cl li{break-inside:avoid}
+ #print *{-webkit-print-color-adjust:exact;print-color-adjust:exact}}
 </style>
 <main><div class="wrap" id="view"></div></main>
 
@@ -267,7 +306,7 @@ body.gate{display:flex;background:var(--card)}
   </form>
 </div>
 <div id="toast" role="status" aria-live="polite"></div>
-<pre id="print" aria-hidden="true"></pre>
+<div id="print" aria-hidden="true"></div>
 
 <script>
 // ---------- datas e formato ----------
@@ -410,7 +449,7 @@ function chip(){const el=document.getElementById('chip'),p=pend();let st,tx;
   el.dataset.st=st;el.lastElementChild.textContent=tx}
 const aparelho=()=>/iPhone|iPad|iPod/.test(navigator.userAgent)?'iPhone':/Android/.test(navigator.userAgent)?'Android':'Computador';
 // depois de entrar ou criar o acesso: decide o que este aparelho passa a mostrar
-async function entrar(r){
+async function entrar(r){for(const k in ASS)delete ASS[k];
   if(Y.farm&&Y.farm.id===r.farm.id&&!Y.novo){Y.token=r.token;Y.user=r.user;Y.farm=r.farm;saveY();toast('Bem-vindo de volta, '+r.user.nome+'.');agendar(50);return}
   const antes=Y;Y={...Y0(),token:r.token,user:r.user,farm:r.farm};let ch=[],rev=0;
   try{for(let v=0;v<200;v++){const x=await api('sync',{since:rev,changes:[]});ch=ch.concat(x.changes||[]);rev=x.rev;if(!x.more)break}}catch(e){Y=antes;throw e}
@@ -479,10 +518,12 @@ const EMBS=[[1000,'Tonelada','tonelada','toneladas'],[60,'Saca de 60 kg','saca d
 const embOpts=EMBS.map(e=>[String(e[0]),e[1]]);
 const embTxt=(g,pl)=>{const it=insumo(g.i);if(it.un!=='kg')return it.un+(pl?'s':'');return (EMBS.find(x=>x[0]===+g.emb)||EMBS[5])[pl?3:2]};
 const cargasDe=id=>S.cargas.filter(c=>c.neg===id);
+// insumo em kg: o combinado é estimativa de balança; faltando até 3% depois de tudo chegar, o negócio conta como entregue
+const FOLGA_KG=.03;
 function negInfo(g){const gado=g.obj==='gado',it=gado?null:insumo(g.i),cs=cargasDe(g.id);
   const tot=gado?g.cab:g.qt*(g.emb||1),rec=cs.filter(c=>c.st==='chegou').reduce((a,c)=>a+c.q,0),via=cs.filter(c=>c.st!=='chegou').reduce((a,c)=>a+c.q,0);
   const valor=gado?(g.tipo==='Venda'?g.cab*g.peso*S.cfg.rend/100/15*g.preco:g.cab*g.peso/30*g.preco):g.qt*g.pu;
-  const saldo=Math.max(0,tot-rec),aberto=g.status==='aberto',f=q=>gado?n(q)+' cab':fq(it,q);
+  const falta=Math.max(0,tot-rec),saldo=rec>0&&!gado&&it.un==='kg'&&falta<=tot*FOLGA_KG?0:falta,aberto=g.status==='aberto',f=q=>gado?n(q)+' cab':fq(it,q);
   return{gado,it,cs,tot,rec,via,saldo,valor,aberto,f,compra:g.tipo==='Compra',nome:gado?(g.desc||'Gado'):it.nome,
     atrasado:aberto&&saldo>0&&!!g.entrega&&g.entrega<HOJE,preco:gado?rs(g.preco,2)+'/@':rs(g.pu,2)+' por '+embTxt(g,0),pct:tot?Math.min(100,rec/tot*100):0}}
 // mantém a entrada de estoque igual à carga: cria ao chegar, atualiza ao editar, apaga se a carga voltar a "a caminho"
@@ -518,13 +559,17 @@ function distrib(v){const s=[...v].sort((a,b)=>a-b),med=mediaPesos(s),min=s[0],m
 const campoPesoGado=(x,c)=>x.gado&&!x.compra?[{id:'peso',label:'Peso médio no embarque (kg), se pesou',zero:1,val:c&&c.peso||0}]:[];
 const rotQ=x=>x.gado?'Cabeças':x.it.un!=='kg'?`Quantidade (${x.it.un})`:'Peso de descarga (kg)';
 const quebraTxt=(x,c)=>{if(x.gado||!c.qNf||c.st!=='chegou')return '';if(c.qNf===c.q)return ' · mesmo peso da saída';const d=c.q-c.qNf;return ` · saída ${x.f(c.qNf)} · ${d<0?'quebra':'sobra'} de ${x.f(Math.abs(d))} (${n(Math.abs(d)/c.qNf*100,1)}%)`};
+// carga que chegou (ou saiu, na venda) e completou o negócio: ele se encerra sozinho, se nada mais estiver a caminho.
+// Negócio reaberto à mão (reaberto) só volta a fechar quando outra carga chegar, não na sincronização.
+function fecharSeEntregue(g){const x=negInfo(g);if(!x.aberto||x.saldo>0||x.via||!x.rec)return '';g.status='encerrado';delete g.reaberto;return ` Negócio encerrado: tudo ${x.compra?'chegou':'saiu'}.`}
 function ligarCarga(c){const g=S.negocios.find(x=>x.id===c.neg);if(!g||g.obj!=='insumo'||g.tipo!=='Compra')return;
   const id=cgId(c),k=S.compras.find(x=>x.id===id);
   if(c.st!=='chegou'){if(k)S.compras=S.compras.filter(x=>x!==k);if(c.compra)delete c.compra;return}
   const d={i:g.i,origem:'Compra',q:c.q,valor:c.q/(g.emb||1)*g.pu+extraCarga(c),data:c.data,forn:g.parte+(c.placa?' · placa '+c.placa:''),carga:c.id};
   if(k)Object.assign(k,d);else S.compras.push({id,...d});if(c.compra!==id)c.compra=id}
 // depois de sincronizar: negócio e carga podem ter sido alterados em aparelhos diferentes; a entrada de estoque é recalculada pelo que ficou valendo
-function reconciliar(){const foto=()=>JSON.stringify(S.compras.filter(k=>k.carga)),antes=foto(),viva=new Set();
+function reconciliar(){const foto=()=>JSON.stringify([S.compras.filter(k=>k.carga),S.negocios.map(g=>g.status)]),antes=foto(),viva=new Set();
+  S.negocios.forEach(g=>{if(!g.reaberto)fecharSeEntregue(g)}); // dois aparelhos confirmaram cargas diferentes do mesmo negócio offline
   S.cargas.forEach(c=>{const g=S.negocios.find(x=>x.id===c.neg);if(g&&g.obj==='insumo'&&g.tipo==='Compra'&&c.st==='chegou'){viva.add(cgId(c));ligarCarga(c)}});
   S.compras=S.compras.filter(k=>!k.carga||viva.has(k.id));return foto()!==antes}
 // comprado e ainda não entregue, por item
@@ -536,21 +581,86 @@ const chegarLista=L=>`<div class="card"><div class="list">${L.map(({g,x})=>`<div
    <span class="sub">${esc(g.parte)}${x.gado?' · cerca de '+n(g.peso)+' kg':''}${x.via?' · '+x.f(x.via)+' a caminho':''}</span></span>
    <span class="num cst">${x.preco}<br><button class="link" data-act="abrirNeg" data-id="${g.id}">abrir negócio</button></span></div>`).join('')}</div>
   <div class="sub">${L.some(o=>o.x.gado)?'O gado vira lote quando a carga chega: abra o negócio e toque em "Nova carga". ':''}${L.some(o=>!o.x.gado)?'O insumo entra no estoque quando a carga chega, com o peso real.':''}</div></div>`;
-function contrato(g){const x=negInfo(g),c=S.cfg,L='______________________________',eu=[c.nome||L,c.doc||L],ele=[g.parte,g.doc||L],[vend,comp]=x.compra?[ele,eu]:[eu,ele];
+// Pré-contrato: contratoDoc monta o documento (o mesmo que vai congelado para o link de assinatura); contrato() é o texto
+// para copiar e pcHTML() o desenho para imprimir. pcHTML e as classes pc- são iguais às de assinar.html: ao mudar um, mude o outro.
+// As observações internas do negócio (obs) não entram: a outra parte não deve ver as anotações da equipe.
+// código curto e fixo do negócio para o pré-contrato (o id pode ser longo ou ter palavras)
+const refNeg=g=>{let h=5381;for(const ch of String(g.id))h=(h*33+ch.charCodeAt(0))>>>0;return h.toString(36).toUpperCase().padStart(6,'0').slice(-6)};
+function contratoDoc(g,extra){const x=negInfo(g),c=S.cfg,eu={nome:c.nome||(Y.farm&&Y.farm.nome)||'',doc:c.doc||''},ele={nome:g.parte||'',doc:g.doc||''};
+  const [vend,comp]=x.compra?[ele,eu]:[eu,ele],kg=!x.gado&&x.it.un==='kg'&&+g.emb!==1;
   const qtd=x.gado?`${n(g.cab)} cabeças de ${g.desc||'gado bovino'}, com peso médio estimado de ${n(g.peso)} kg por cabeça`
-    :`${n(g.qt,g.qt%1?2:0)} ${embTxt(g,g.qt!==1)} de ${x.nome}${x.it.un==='kg'&&+g.emb!==1?`, equivalentes a ${n(x.tot)} kg`:''}`;
+    :`${n(g.qt,g.qt%1?2:0)} ${embTxt(g,g.qt!==1)} de ${x.nome[0].toLowerCase()+x.nome.slice(1)}${kg?`, equivalentes a ${n(x.tot)} kg`:''}`;
   const preco=x.gado?`R$ ${n(g.preco,2)} por arroba${x.compra?', calculada pelo peso vivo dividido por 30 (rendimento de 50%)':' de carcaça'}`:`R$ ${n(g.pu,2)} por ${embTxt(g,0)}`;
-  return ['PRÉ-CONTRATO DE COMPRA E VENDA',`Ref. ${g.id.slice(-6).toUpperCase()} · negócio fechado em ${df(g.data)}`,'',
-   'VENDEDOR: '+vend[0],'CPF/CNPJ: '+vend[1],'','COMPRADOR: '+comp[0],'CPF/CNPJ: '+comp[1],'',
-   `1. OBJETO: ${qtd}.`,'',
-   `2. PREÇO: ${preco}, no valor total estimado de R$ ${n(x.valor,2)}. O valor final será apurado pela quantidade e pelo peso efetivamente entregues.`,'',
-   `3. ENTREGA: ${g.entrega?'até '+df(g.entrega):'em data a combinar entre as partes'}${g.local?', em '+g.local:''}.`,'',
-   `4. PAGAMENTO: ${g.pag||'a combinar entre as partes'}.`,'',
-   `5. CONFERÊNCIA: a quantidade e o peso serão conferidos no recebimento, ${x.gado?'por contagem e pesagem dos animais':'por pesagem em balança ou romaneio'}, na presença das partes ou de seus representantes.`,'',
-   ...(g.obs?[`6. OBSERVAÇÕES: ${g.obs}`,'']:[]),
-   `${g.obs?7:6}. Este pré-contrato registra as condições combinadas entre as partes e será substituído pela nota fiscal ou pelo contrato definitivo.`,'',
-   `${c.cidade||'____________________'}, ${new Date(HOJE+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})}.`,'','',
-   L,'VENDEDOR: '+vend[0],'','',L,'COMPRADOR: '+comp[0]].join('\n')}
+  const entrega=g.entrega?'até '+df(g.entrega):'em data a combinar entre as partes';
+  const cl=[['Objeto',`O vendedor vende e o comprador compra ${qtd}.`],
+   ['Preço',`${preco}, no valor total estimado de R$ ${n(x.valor,2)}. O valor final será apurado pela quantidade e pelo peso efetivamente entregues.`],
+   ['Entrega',`${entrega[0].toUpperCase()+entrega.slice(1)}${g.local?', em '+g.local:''}.`],
+   ['Pagamento',`${g.pag?g.pag.replace(/\.?\s*$/,'.'):'A combinar entre as partes.'}`],
+   ['Conferência',`A quantidade e o peso serão conferidos no recebimento, ${x.gado?'por contagem e pesagem dos animais':'por pesagem em balança ou romaneio'}, na presença das partes ou de seus representantes.`]];
+  if(extra)cl.push(['Condições adicionais',extra.replace(/\.?\s*$/,'.')]);
+  cl.push(['Natureza',`Este pré-contrato registra as condições combinadas entre as partes e será substituído pela nota fiscal ou pelo contrato definitivo.`]);
+  return {titulo:'Pré-contrato de compra e venda',ref:refNeg(g),emissao:HOJE,local:c.cidade||'',emissor:eu.nome,assina:x.compra?'Vendedor':'Comprador',
+   partes:[{papel:'Vendedor',...vend},{papel:'Comprador',...comp}],
+   resumo:[[x.gado?'Gado':'Produto',x.gado?(g.desc||'Gado bovino'):x.nome],['Quantidade',x.gado?n(g.cab)+' cabeças':`${n(g.qt,g.qt%1?2:0)} ${embTxt(g,g.qt!==1)}${kg?` (${n(x.tot)} kg)`:''}`],
+    ...(x.gado?[['Peso médio estimado',n(g.peso)+' kg por cabeça']]:[]),['Preço',x.gado?`R$ ${n(g.preco,2)} por arroba`:`R$ ${n(g.pu,2)} por ${embTxt(g,0)}`],
+    ['Valor total estimado','R$ '+n(x.valor,2)],['Fechado em',df(g.data)],['Entrega',entrega+(g.local?', '+g.local:'')],['Pagamento',g.pag||'A combinar']],
+   clausulas:cl}}
+const fmtDoc=v=>{const d=String(v||'').replace(/\D/g,'');return d.length===11?d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/,'$1.$2.$3-$4'):d.length===14?d.replace(/(\d{2})(\d{3})(\d{3})(\d{4})(\d{2})/,'$1.$2.$3/$4-$5'):String(v||'')};
+function contrato(g){const d=contratoDoc(g),L='______________________________',p=k=>d.partes.find(q=>q.papel===k);
+  return [d.titulo.toUpperCase(),`Ref. ${d.ref} · emitido em ${df(d.emissao)}`,'',
+   ...['Vendedor','Comprador'].flatMap(k=>[k.toUpperCase()+': '+(p(k).nome||L),'CPF/CNPJ: '+(p(k).doc?fmtDoc(p(k).doc):L),'']),
+   ...d.clausulas.flatMap(([t,x],i)=>[`${i+1}. ${t.toUpperCase()}: ${x}`,'']),
+   `${d.local||'____________________'}, ${new Date(HOJE+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})}.`,'','',
+   L,'VENDEDOR: '+(p('Vendedor').nome||''),'','',L,'COMPRADOR: '+(p('Comprador').nome||'')].join('\n')}
+const quandoBR=ms=>new Date(ms).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit',timeZone:'America/Sao_Paulo'});
+// d: documento; a: a assinatura do link, quando houver
+function pcHTML(d,a){const outra=d.partes.find(p=>p.papel===d.assina),dBR=iso=>new Date(iso+'T12:00:00').toLocaleDateString('pt-BR');
+  const parte=p=>{const doc=p.doc||(p===outra&&a&&a.status==='assinado'?a.cpf:'');return `<div class="pc-parte"><small>${esc(p.papel)}</small><strong>${esc(p.nome||'—')}</strong><span>${doc?'CPF/CNPJ '+esc(fmtDoc(doc)):'CPF/CNPJ informado na assinatura'}</span></div>`};
+  const ass=p=>p===outra?(a&&a.status==='assinado'
+      ?`<div><img src="${esc(a.assinatura||'')}" alt="Assinatura de ${esc(a.nome)}"><div class="pc-linha"><b>${esc(a.nome)}</b>${esc(p.papel)} · CPF/CNPJ ${esc(fmtDoc(a.cpf))}<br><span class="pc-ok">Assinado eletronicamente em ${esc(quandoBR(a.assinado_em))}</span></div></div>`
+      :`<div><div class="pc-linha"><b>${esc(p.nome||'')}</b>${esc(p.papel)}<br><span class="pc-falta">Aguardando assinatura</span></div></div>`)
+    :`<div><div class="pc-linha"><b>${esc(p.nome||'')}</b>${esc(p.papel)}<br><span class="pc-ok">Proponente: emitiu e enviou este pré-contrato${d.emissao?' em '+esc(dBR(d.emissao)):''}</span></div></div>`;
+  const ordem=[d.partes.find(p=>p.papel==='Vendedor'),d.partes.find(p=>p.papel==='Comprador')];
+  return `<article class="pc">
+  <div class="pc-topo"><div><div class="pc-marca">${esc(d.emissor||'Pré-contrato')}</div><h1>${esc(d.titulo)}</h1></div>
+   <div class="pc-ref">Referência<b>${esc(d.ref)}</b>${d.emissao?'Emitido em '+esc(dBR(d.emissao)):''}</div></div>
+  <div class="pc-partes">${ordem.map(parte).join('')}</div>
+  <h2>Resumo do negócio</h2>
+  <table class="pc-resumo"><tbody>${d.resumo.map(([k,v])=>`<tr><th>${esc(k)}</th><td>${esc(v)}</td></tr>`).join('')}</tbody></table>
+  <h2>Condições</h2>
+  <ol class="pc-cl">${d.clausulas.map(([t,x])=>`<li><b>${esc(t)}.</b> ${esc(x)}</li>`).join('')}</ol>
+  <p class="pc-local">${esc(d.local||'')}${d.local?', ':''}${d.emissao?esc(new Date(d.emissao+'T12:00:00').toLocaleDateString('pt-BR',{day:'numeric',month:'long',year:'numeric'})):''}.</p>
+  <div class="pc-ass">${ordem.map(ass).join('')}</div>
+  ${a&&a.status==='assinado'?`<div class="pc-prova"><b>Registro da assinatura eletrônica.</b> Assinado por ${esc(a.nome)} (CPF/CNPJ ${esc(fmtDoc(a.cpf))}) em ${esc(quandoBR(a.assinado_em))}, horário de Brasília${a.ip?', pelo endereço IP '+esc(a.ip):''}, depois de ler o texto e marcar que concorda.
+   O texto assinado tem a impressão digital SHA-256 <b class="pc-hash">${esc(a.hash||'')}</b>: qualquer mudança no texto muda esse código.
+   Assinatura eletrônica simples, aceita pelas partes (MP 2.200-2/2001, art. 10, § 2º).</div>`:''}</article>`}
+function cartaoContrato(g,x){carregarAss(g.id);const L=assL(g.id),a=L.find(q=>q.status==='assinado'),p=L.find(q=>q.status==='pendente');
+  const pode=!!Y.token&&['dono','membro'].includes(papel());
+  const st=a?`<div class="assin"><span><span class="pill ok">assinado</span> por <b>${esc(a.nome)}</b> em ${esc(quandoBR(a.assinado_em))}${p?'<br><span class="sub">Há também um link novo aguardando assinatura.</span>':''}</span>
+      <button class="btn sm" data-act="verAssinado" data-id="${g.id}">Ver assinado</button></div>`
+    :p?`<div class="assin"><span><span class="pill warn">aguardando assinatura</span> <span class="sub">link criado em ${esc(quandoBR(p.criado_em))}</span></span>
+      <span class="row"><button class="btn sm" data-act="reenviarAss" data-id="${g.id}">Mandar de novo</button><button class="link" data-act="cancelarAss" data-id="${g.id}">cancelar link</button></span></div>`:'';
+  return `<div class="card"><div class="row"><h3 style="margin:0">Pré-contrato</h3><span class="row"><button class="btn sm" data-act="copiarContrato" data-id="${g.id}">Copiar texto</button><button class="btn sm" data-act="imprimirContrato" data-id="${g.id}">PDF ou imprimir</button></span></div>
+   ${st}
+   ${pode&&x.aberto&&!a?`<button class="btn pri" data-act="enviarAss" data-id="${g.id}">${p?'Enviar versão atualizada para assinar':'Enviar para assinar pelo WhatsApp'}</button>`:''}
+   <div class="pcbox">${pcHTML(contratoDoc(g),null)}</div>
+   <div class="sub">Minuta simples com os dados deste negócio. As observações internas não entram. ${S.cfg.nome?'':'Preencha "Meus dados para o contrato" para sair com o seu nome e CPF/CNPJ. '}${Y.token?'O link deixa a outra parte assinar pelo celular, sem conta: fica registrado o nome, o CPF, a data, o IP e o desenho da assinatura.':'Para enviar o link de assinatura, entre na sua conta.'} Em negócio de valor alto, peça a revisão de um advogado.</div></div>`}
+// assinaturas por link: ficam no servidor (não sincronizam como coleção); a tela do negócio busca quando abre
+const ASS={},assK=id=>((Y.farm&&Y.farm.id)||'')+'/'+id,assL=id=>(ASS[assK(id)]&&ASS[assK(id)].lista)||[];
+function carregarAss(id){if(!Y.token||!navigator.onLine)return;const key=assK(id),tok=Y.token,k=ASS[key];if(k&&(k.carregando||Date.now()-k.em<20000))return;
+  ASS[key]={...(k||{}),carregando:1};
+  api('assinaturas?neg='+encodeURIComponent(id)).then(r=>{if(Y.token!==tok)return;ASS[key]={em:Date.now(),lista:r.assinaturas||[]};if(ui.neg===id)renderSeguro()},
+    ()=>{if(Y.token===tok)ASS[key]={...(k||{lista:[]}),em:Date.now()}})}
+const linkAss=t=>new URL('assinar/'+t,location.href).href;
+function imprimirPc(html,titulo){document.getElementById('print').innerHTML=html;const t=document.title;document.title=titulo;
+  if(typeof print==='function'){print();setTimeout(()=>{document.title=t},500)}else{document.title=t;toast('Este aparelho não imprime direto. Use "Copiar texto".')}}
+// depois de criar o link: o toque no botão abre o WhatsApp já com a mensagem (precisa ser um toque, senão o navegador bloqueia)
+function linkPronto(g,token,tel){const url=linkAss(token),x=negInfo(g),fone=foneWa(tel);
+  const msg=`Olá, ${g.parte}! Segue o pré-contrato do nosso negócio de ${x.nome.toLowerCase()} (ref. ${refNeg(g)}) para você conferir e assinar pelo celular: ${url}`;
+  try{navigator.clipboard.writeText(url).catch(()=>{})}catch(e){}
+  sheet('Link pronto',`${fone?'Toque em "Abrir WhatsApp" para mandar a mensagem para '+g.parte+'.':'Sem número de WhatsApp: toque em "Abrir WhatsApp" e escolha o contato.'} O link também foi copiado.`,
+   [{id:'link',label:'Link de assinatura',type:'text',opt:1,full:1,val:url}],()=>{window.open('https://wa.me/'+fone+'?text='+encodeURIComponent(msg),'_blank','noopener')},'Abrir WhatsApp')}
+const foneWa=t=>{let d=String(t||'').replace(/\D/g,'');if(d.length===10||d.length===11)d='55'+d;return d.length>=12?d:''};
 // silagem por silo: as ensilagens são entradas de estoque com o campo silo. O consumo do insumo (trato, saídas e perdas) é descontado
 // primeiro do que não está em silo e depois dos silos abertos, pela ordem de abertura. Silo fechado fica inteiro.
 function silosInfo(){const E=estoque(),out=[];
@@ -879,9 +989,7 @@ negocio(g){const x=negInfo(g),L=(a,b)=>b?`<div><span>${a}</span><span class="num
       <span class="row">${ok?'':`<button class="btn sm" data-act="chegou" data-id="${c.id}">${x.compra?'Chegou':'Saiu'}</button>`}${c.lote?`<button class="link" data-act="abrir" data-id="${c.lote}">abrir lote</button>`:''}
        <span class="links"><button class="link" data-act="editar" data-col="cargas" data-id="${c.id}">editar</button> · <button class="link" data-act="excluirCarga" data-id="${c.id}">excluir</button></span></span></div>`}).join('')}</div>`
     :`<div class="sub">Nenhuma carga lançada. Quando o caminhão sair ou chegar, registre aqui com placa, motorista e peso.</div>`}</div>
-  <div class="card"><div class="row"><h3 style="margin:0">Pré-contrato</h3><span class="row"><button class="btn sm" data-act="copiarContrato" data-id="${g.id}">Copiar</button><button class="btn sm" data-act="imprimirContrato" data-id="${g.id}">Imprimir</button></span></div>
-   <pre class="doc">${esc(contrato(g))}</pre>
-   <div class="sub">Minuta simples para registrar o combinado, montada com os dados deste negócio. ${S.cfg.nome?'':'Preencha seus dados em "Meus dados para o contrato" para sair com o seu nome. '}Em negócio de valor alto, peça a revisão de um advogado.</div></div>`},
+  ${cartaoContrato(g,x)}`},
 
 silagem(){const I=silosInfo(),tot=I.reduce((a,x)=>a+x.saldo,0),dia=[...new Set(I.map(x=>x.it.id))].reduce((a,id)=>a+I.find(x=>x.it.id===id).dia,0);
   return `<div class="row"><h2>Silagem</h2><button class="btn pri" data-act="novoSilo">Novo silo</button></div>
@@ -1232,7 +1340,7 @@ const ACT={
    o=>{if(o.st==='chegou'&&o.data>HOJE)return 'Carga que já chegou não pode ter data futura. Escolha "A caminho" para lançar a previsão.';
      const e=pesos(x,o);if(e)return e;const c={id:uid(),neg:g.id,...o,placa:o.placa.toUpperCase()};if(x.gado){c.q=Math.round(c.q);if(c.q<1)return 'Informe pelo menos 1 cabeça.'}
      if(loteNovo&&c.st==='chegou'){c.st='transito';S.cargas.push(c);setTimeout(()=>ACT.chegou({id:c.id}),60);return} // gado que chegou: a próxima folha cria o lote
-     S.cargas.push(c);ligarCarga(c)},'Registrar')},
+     S.cargas.push(c);ligarCarga(c);const t=c.st==='chegou'&&fecharSeEntregue(g);if(t)toast(t.trim())},'Registrar')},
  chegou(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;const g=S.negocios.find(x=>x.id===c.neg);if(!g)return;const x=negInfo(g);
   if(x.gado&&x.compra){if(!S.baias.length)return ACT.novaBaia();if(!S.dietas.length)return ACT.novaDieta();
    return sheet('Chegada do gado','A carga vira um lote novo, com o preço do negócio. Confira a contagem e o peso na chegada.',[
@@ -1242,25 +1350,36 @@ const ACT={
     o=>{if(o.data>HOJE)return 'A data da chegada não pode ser futura.';if(Math.round(o.cab)<1)return 'Informe pelo menos 1 cabeça.';if(S.lotes.some(q=>q.id===ltId(c)))return 'Esta carga já virou lote. Atualize a tela.';
       const p=pesosDoForm(o,'pesoEnt',Math.round(o.cab));if(p.erro)return p.erro;
       const l={id:ltId(c),status:'ativo',nome:o.nome,baia:o.baia,entrada:o.data,cab:Math.round(o.cab),pesoEnt:o.pesoEnt,precoCompra:g.preco,dieta:o.dieta,carga:c.id};if(p.v)l.pesosEnt=p.v;
-      S.lotes.push(l);Object.assign(c,{st:'chegou',data:o.data,q:l.cab,peso:o.pesoEnt,lote:l.id,frete:o.frete,descarga:o.descarga});toast('Lote criado: '+l.nome+'.')},'Criar lote')}
+      S.lotes.push(l);Object.assign(c,{st:'chegou',data:o.data,q:l.cab,peso:o.pesoEnt,lote:l.id,frete:o.frete,descarga:o.descarga});toast('Lote criado: '+l.nome+'.'+fecharSeEntregue(g))},'Criar lote')}
   sheet(x.compra?'Confirmar chegada':'Confirmar saída',`${x.nome} · ${g.parte}${c.placa?' · placa '+c.placa:''}`,[
    {id:'data',label:'Data',type:'date',val:HOJE},...campoNota(x,c.qNf?c:{qNf:c.q}),campoQ(x,c.q),...campoPesoGado(x,c),
    {id:'nf',label:x.gado?'Nota fiscal ou GTA':'Nota fiscal',type:'text',opt:1,val:c.nf||''},...camposFrete(x,c)],
-   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';const e=pesos(x,o);if(e)return e;if(x.gado){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(c,o,{st:'chegou'});ligarCarga(c)},'Confirmar')},
+   o=>{if(o.data>HOJE)return 'A data não pode ser futura.';const e=pesos(x,o);if(e)return e;if(x.gado){o.q=Math.round(o.q);if(o.q<1)return 'Informe pelo menos 1 cabeça.'}Object.assign(c,o,{st:'chegou'});ligarCarga(c);const t=fecharSeEntregue(g);if(t)toast(t.trim())},'Confirmar')},
  excluirCarga(d){const c=S.cargas.find(x=>x.id===d.id);if(!c)return;
   sheet('Excluir esta carga?',c.lote?'O lote que entrou com ela continua cadastrado. Só o registro da carga é apagado.'+(extraCarga(c)?` O frete e a descarga dela (${rs(extraCarga(c),2)}) saem do custo de compra do lote.`:''):c.compra?'A entrada correspondente sai do estoque e os cálculos são refeitos.':'O registro da carga é apagado.',[],
    ()=>{S.compras=S.compras.filter(x=>x.carga!==c.id);S.cargas=S.cargas.filter(x=>x!==c)},'Excluir')},
  encerrarNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const x=negInfo(g);
   sheet('Encerrar este negócio?',x.saldo>0?`Ainda faltam ${x.f(x.saldo)}. Ao encerrar, esse saldo deixa de aparecer como a receber. Dá para reabrir depois.`:'Tudo foi entregue. O negócio sai da lista de abertos.',
    x.saldo>0?[{id:'st',label:'Motivo',opts:[['encerrado','Encerrado com saldo (acerto entre as partes)'],['cancelado','Cancelado']],full:1}]:[],o=>{g.status=o.st||'encerrado'},'Encerrar')},
- reabrirNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;g.status='aberto';save();render()},
+ reabrirNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;g.status='aberto';g.reaberto=1;save();render()},
  excluirNeg(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;if(cargasDe(g.id).length)return toast('Este negócio já tem carga lançada. Use "Encerrar".');
   sheet('Excluir este negócio?','O registro é apagado. Nada muda no estoque.',[],()=>{S.negocios=S.negocios.filter(x=>x!==g);ui.neg=null},'Excluir')},
  copiarContrato(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;const txt=contrato(g);
   const manual=()=>sheet('Pré-contrato','Selecione todo o texto e copie.',[{id:'j',label:'Texto',type:'area',val:txt,full:1,opt:1}],()=>{},'Fechar');
   try{navigator.clipboard.writeText(txt).then(()=>{toast('Pré-contrato copiado. É só colar no WhatsApp ou no e-mail.')},manual)}catch(e){manual()}},
- imprimirContrato(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;document.getElementById('print').textContent=contrato(g);
-  if(typeof print==='function')print();else toast('Este aparelho não imprime direto. Use "Copiar" e cole onde quiser.')},
+ imprimirContrato(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;imprimirPc(pcHTML(contratoDoc(g),null),'Pré-contrato '+refNeg(g))},
+ verAssinado(d){const a=assL(d.id).find(q=>q.status==='assinado');if(!a)return;imprimirPc(pcHTML(a.doc,a),'Pré-contrato assinado '+a.doc.ref)},
+ enviarAss(d){const g=S.negocios.find(x=>x.id===d.id);if(!g)return;if(!navigator.onLine)return toast('Sem internet. O link de assinatura precisa do servidor.');
+  const x=negInfo(g),outra=x.compra?'vendedor':'comprador';
+  sheet('Enviar para assinar',`${g.parte} assina como ${outra}, pelo celular. Confira antes os dados do negócio: o texto fica congelado no link.${g.doc?'':' O CPF/CNPJ da outra parte não está no negócio; ela informa na hora de assinar.'}`,[
+   {id:'tel',label:'WhatsApp de '+esc(g.parte)+' (com DDD)',type:'text',opt:1,full:1,val:g.tel||''},
+   {id:'extra',label:'Condição adicional no contrato (opcional)',type:'area',opt:1,full:1,val:''}],
+   async o=>{let r;try{r=await api('assinaturas',{neg:g.id,doc:contratoDoc(g,o.extra)})}catch(e){return e.msg||'Não foi possível criar o link.'}
+     delete ASS[assK(g.id)];if(o.tel&&!g.tel)g.tel=o.tel;setTimeout(()=>linkPronto(g,r.token,o.tel),80)},'Criar link')},
+ reenviarAss(d){const g=S.negocios.find(x=>x.id===d.id),p=assL(d.id).find(q=>q.status==='pendente');if(g&&p)linkPronto(g,p.token,g.tel)},
+ cancelarAss(d){const p=assL(d.id).find(q=>q.status==='pendente');if(!p)return;
+  sheet('Cancelar o link?','Quem abrir o link depois disso vê que ele não vale mais. Dá para enviar um novo quando quiser.',[],
+   async()=>{try{await api('assinaturas/'+p.token+'/cancelar',{})}catch(e){return e.msg||'Não foi possível cancelar.'}delete ASS[assK(d.id)];toast('Link cancelado.')},'Cancelar link')},
  // ----- silagem -----
  novoSilo(){const it=S.insumos.filter(i=>i.un==='kg'&&i.cat==='Alimento');if(!it.length)return ACT.novoInsumo();const pad=it.find(i=>/silag/i.test(i.nome));
   sheet('Novo silo','Trincheira, superfície ou bag. Escolha qual item do estoque fica guardado nele.',[{id:'nome',label:'Nome do silo',type:'text',full:1},
@@ -1289,7 +1408,7 @@ const ACT={
  reabrirManejo(d){const m=S.manejos.find(x=>x.id===d.id);if(!m)return;delete m.feito;save();render()},
  reset(){if(Y.farm)return;sheet('Restaurar dados de exemplo?','Apaga os lançamentos feitos neste aparelho e volta aos lotes de exemplo.',[],()=>{S=migrar(exemplo())},'Restaurar')}
 };
-const LIVRE=['abrir','voltar','irConta','tudo','login','convite','novaFazenda','comecar','sincronizar','trocarSenha','sair','copiarConvite','instalar','backup','simReset','copiarRel','abrirNeg','voltarNeg','tudoM','copiarContrato','imprimirContrato'];
+const LIVRE=['abrir','voltar','irConta','tudo','login','convite','novaFazenda','comecar','sincronizar','trocarSenha','sair','copiarConvite','instalar','backup','simReset','copiarRel','abrirNeg','voltarNeg','tudoM','copiarContrato','imprimirContrato','verAssinado'];
 const DO_TRATADOR=['pesar','lancar','leitura','novoEvento','tratoDia','editar','excluir','novoManejo','concluirManejo','reabrirManejo'],COLS_TRATADOR=['pesagens','tratos','sanidade','manejos'];
 function permitido(a,d){if(LIVRE.includes(a))return true;if(soLe())return false;
   if(semCusto())return DO_TRATADOR.includes(a)&&(!d.col||COLS_TRATADOR.includes(d.col));

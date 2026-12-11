@@ -6,7 +6,7 @@ import time
 from contextlib import contextmanager
 from pathlib import Path
 
-SCHEMA_VERSION = 1
+SCHEMA_VERSION = 1  # tabela nova sem mudar as antigas não sobe a versão: o servidor anterior continua abrindo o banco
 DEFAULT_DB = Path(__file__).resolve().parent / "data" / "gmd.sqlite3"
 
 SCHEMA = (
@@ -37,6 +37,14 @@ SCHEMA = (
         updated_at INTEGER NOT NULL,
         PRIMARY KEY (farm_id, col, id), UNIQUE (farm_id, rev),
         CHECK ((deleted = 1 AND data IS NULL) OR (deleted = 0 AND data IS NOT NULL)))""",
+    # pré-contrato enviado por link para a outra parte assinar (server/assinaturas.py)
+    """CREATE TABLE IF NOT EXISTS assinaturas (
+        token TEXT PRIMARY KEY, farm_id TEXT NOT NULL REFERENCES farms(id), neg_id TEXT NOT NULL,
+        doc TEXT NOT NULL, hash TEXT NOT NULL,
+        status TEXT NOT NULL CHECK (status IN ('pendente', 'assinado', 'cancelado')),
+        criado_por TEXT NOT NULL REFERENCES users(id), criado_em INTEGER NOT NULL,
+        assinado_em INTEGER, nome TEXT, cpf TEXT, assinatura TEXT, ip TEXT, aparelho TEXT)""",
+    "CREATE INDEX IF NOT EXISTS assinaturas_neg ON assinaturas(farm_id, neg_id)",
 )
 
 
